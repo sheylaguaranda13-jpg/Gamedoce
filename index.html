@@ -1,0 +1,1189 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>GAMEDOCE — Arcade Educativo Interactivo</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'] },
+          colors: {
+            void: '#05050a',
+            obsidian: '#0a0a14',
+            surface: '#101020',
+            violetcore: '#7c3aed',
+            electricpurple: '#a855f7',
+            skyaccent: '#38bdf8',
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
+    input, select, textarea { user-select: text; }
+    html, body {
+      margin: 0; padding: 0; min-height: 100vh;
+      background-color: #05050a; color: #f8fafc;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      overflow-x: hidden;
+    }
+    .arcade-bg {
+      background:
+        radial-gradient(circle at 14% 16%, rgba(124, 58, 237, 0.22), transparent 42%),
+        radial-gradient(circle at 86% 18%, rgba(56, 189, 248, 0.16), transparent 40%),
+        radial-gradient(circle at 50% 92%, rgba(91, 33, 182, 0.16), transparent 48%),
+        linear-gradient(180deg, #05050a 0%, #090913 55%, #050509 100%);
+    }
+    #ambient-particles { position: fixed; inset: 0; pointer-events: none; z-index: 1; overflow: hidden; }
+    .soft-bubble {
+      position: absolute; border-radius: 9999px;
+      border: 1px solid rgba(168, 85, 247, 0.25);
+      background: radial-gradient(circle at 30% 30%, rgba(56, 189, 248, 0.18), rgba(124, 58, 237, 0.05));
+      animation: driftBubble linear infinite;
+    }
+    @keyframes driftBubble {
+      0% { transform: translateY(106vh) scale(0.85); opacity: 0; }
+      15% { opacity: 0.5; }
+      85% { opacity: 0.4; }
+      100% { transform: translateY(-14vh) translateX(24px) scale(1.06); opacity: 0; }
+    }
+    #splash-screen {
+      position: fixed; inset: 0; z-index: 60;
+      display: flex; align-items: center; justify-content: center;
+      background: radial-gradient(circle at center, #140b29 0%, #070711 72%, #040407 100%);
+      transition: opacity 0.5s ease, visibility 0.5s ease;
+    }
+    #splash-screen.hidden-splash { opacity: 0; visibility: hidden; pointer-events: none; }
+    #splash-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+    .gamepad-float { animation: floatGamepad 2.8s ease-in-out infinite; }
+    @keyframes floatGamepad { 0%, 100% { transform: translateY(0px); } 50% { transform: translateY(-8px) rotate(1.5deg); } }
+    .gamepad-blast { animation: gamepadBlastOut 0.42s cubic-bezier(0.16, 1, 0.3, 1) forwards !important; }
+    @keyframes gamepadBlastOut { 0% { transform: scale(1); opacity: 1; } 100% { transform: scale(1.7); opacity: 0; } }
+    .glass-card {
+      background: rgba(14, 14, 27, 0.86);
+      backdrop-filter: blur(14px);
+      border: 1px solid rgba(168, 85, 247, 0.24);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    }
+    .game-card {
+      background: linear-gradient(155deg, rgba(20, 18, 38, 0.94), rgba(10, 12, 24, 0.98));
+      border: 1px solid rgba(139, 92, 246, 0.28);
+      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .game-card:hover {
+      transform: translateY(-4px);
+      border-color: rgba(56, 189, 248, 0.8);
+      box-shadow: 0 14px 28px rgba(124, 58, 237, 0.26), 0 0 18px rgba(56, 189, 248, 0.16);
+    }
+    #arcade-canvas {
+      display: block; width: 100%; height: auto;
+      aspect-ratio: 860 / 450;
+      background: #060711; border-radius: 14px;
+      touch-action: none;
+    }
+    .chalkboard-box {
+      background: linear-gradient(160deg, #17382b 0%, #0d2219 100%);
+      border: 5px solid #78350f;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.65), inset 0 0 24px rgba(0, 0, 0, 0.35);
+    }
+    .touch-pad-btn { touch-action: manipulation; }
+    .pwd-toggle-btn {
+      position: absolute; right: 10px; top: 50%; transform: translateY(-50%);
+      background: transparent; border: none; color: #94a3b8; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center; padding: 4px;
+    }
+    .pwd-toggle-btn:hover { color: #38bdf8; }
+  </style>
+</head>
+<body class="arcade-bg text-slate-100">
+  <div id="ambient-particles" aria-hidden="true"></div>
+
+  <!-- PANTALLA DE ENTRADA -->
+  <div id="splash-screen" role="dialog" aria-label="Bienvenida a Gamedoce">
+    <canvas id="splash-canvas"></canvas>
+    <div id="gamepad-hero" class="relative z-10 mx-auto max-w-md px-5 text-center">
+      <div class="mb-3 inline-flex items-center gap-2 rounded-full border border-sky-400/35 bg-violet-950/60 px-3.5 py-1 text-[11px] font-semibold tracking-wider text-sky-300 uppercase">
+        <span>⚡</span> Preguntas cada 10–20s • Juegos Únicos • Música Motivadora
+      </div>
+      <div class="gamepad-float">
+        <svg class="mx-auto h-32 w-52 sm:h-40 sm:w-60 drop-shadow-[0_0_26px_rgba(168,85,247,0.5)]" viewBox="0 0 260 150" fill="none">
+          <defs>
+            <linearGradient id="gpBody" x1="20" y1="25" x2="240" y2="125" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#1d1436" /><stop offset="100%" stop-color="#090c1a" />
+            </linearGradient>
+            <linearGradient id="gpStroke" x1="0" y1="0" x2="260" y2="150" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#a855f7" /><stop offset="100%" stop-color="#38bdf8" />
+            </linearGradient>
+          </defs>
+          <path d="M58 34C32 34 15 62 12 98C9 126 28 140 48 134C64 129 74 112 86 105H174C186 112 196 129 212 134C232 140 251 126 248 98C245 62 228 34 202 34H58Z" fill="url(#gpBody)" stroke="url(#gpStroke)" stroke-width="3.5" />
+          <rect x="64" y="61" width="12" height="34" rx="3" fill="#38bdf8" />
+          <rect x="53" y="72" width="34" height="12" rx="3" fill="#38bdf8" />
+          <circle cx="188" cy="64" r="7.5" fill="#c084fc" />
+          <circle cx="205" cy="78" r="7.5" fill="#38bdf8" />
+          <circle cx="171" cy="78" r="7.5" fill="#818cf8" />
+          <circle cx="188" cy="92" r="7.5" fill="#e879f9" />
+        </svg>
+      </div>
+      <h1 class="mt-2 text-3xl sm:text-4xl font-black tracking-tight text-white">
+        GAME<span class="bg-gradient-to-r from-purple-400 via-fuchsia-400 to-sky-400 bg-clip-text text-transparent">DOCE</span>
+      </h1>
+      <p class="mt-2 text-xs sm:text-sm text-slate-300">
+        36 temas por curso con mecánicas variadas (puzzle, memoria, bloque, habilidad, carreras, espacio y más) y retos cada 10 a 20 segundos.
+      </p>
+      <button type="button" onclick="launchArcadeFromSplash()" class="mt-5 inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-violet-600 via-purple-600 to-sky-500 px-6 py-3 text-sm font-bold text-white shadow-lg shadow-purple-600/30 transition hover:scale-105 active:scale-95 cursor-pointer">
+        <span>💥</span> Entrar al Arcade
+      </button>
+    </div>
+  </div>
+
+  <!-- PANTALLA DE ACCESO / REGISTRO CON OJO PARA VER CONTRASEÑA -->
+  <div id="auth-screen" class="fixed inset-0 z-50 hidden items-center justify-center bg-[#05050b]/95 p-4 backdrop-blur-md">
+    <div class="glass-card w-full max-w-md rounded-2xl border border-purple-400/35 p-5 sm:p-6 text-slate-100">
+      <div class="text-center">
+        <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-violet-600 to-sky-500 text-2xl shadow-md">🎓</div>
+        <h2 class="mt-3 text-2xl font-black text-white">
+          GAME<span class="bg-gradient-to-r from-purple-400 to-sky-400 bg-clip-text text-transparent">DOCE</span>
+        </h2>
+        <p class="mt-1 text-xs text-slate-300">Crea tu usuario o inicia sesión para jugar</p>
+      </div>
+
+      <div class="mt-5 grid grid-cols-2 gap-1.5 rounded-xl border border-purple-500/30 bg-slate-900/90 p-1">
+        <button id="tab-register" type="button" onclick="switchAuthTab('register')" class="rounded-lg bg-gradient-to-r from-violet-600 to-sky-500 py-2 text-xs font-extrabold text-white cursor-pointer">Crear Usuario</button>
+        <button id="tab-login" type="button" onclick="switchAuthTab('login')" class="rounded-lg py-2 text-xs font-bold text-slate-300 hover:text-white cursor-pointer">Iniciar Sesión</button>
+      </div>
+
+      <form id="register-form" onsubmit="handleRegister(event)" class="mt-4 space-y-3">
+        <div>
+          <label for="reg-nombre" class="block text-xs font-bold text-sky-300 mb-1">Nombre</label>
+          <input id="reg-nombre" type="text" required placeholder="Ej. Mateo" class="w-full rounded-xl border border-purple-500/30 bg-[#080914] px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:border-sky-400 focus:outline-none" />
+        </div>
+        <div>
+          <label for="reg-apellido" class="block text-xs font-bold text-sky-300 mb-1">Apellido</label>
+          <input id="reg-apellido" type="text" required placeholder="Ej. López" class="w-full rounded-xl border border-purple-500/30 bg-[#080914] px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:border-sky-400 focus:outline-none" />
+        </div>
+        <div>
+          <label for="reg-curso" class="block text-xs font-bold text-sky-300 mb-1">Curso</label>
+          <select id="reg-curso" required class="w-full rounded-xl border border-purple-500/30 bg-[#080914] px-3.5 py-2.5 text-sm text-white focus:border-sky-400 focus:outline-none">
+            <option value="5to">5to Curso</option>
+            <option value="6to">6to Curso</option>
+            <option value="7mo">7mo Curso</option>
+          </select>
+        </div>
+        <div>
+          <label for="reg-password" class="block text-xs font-bold text-sky-300 mb-1">Contraseña</label>
+          <div class="relative">
+            <input id="reg-password" type="password" required minlength="4" placeholder="Crea una contraseña" class="w-full rounded-xl border border-purple-500/30 bg-[#080914] pl-3.5 pr-11 py-2.5 text-sm text-white placeholder-slate-500 focus:border-sky-400 focus:outline-none" />
+            <button type="button" class="pwd-toggle-btn" onclick="togglePasswordVisibility('reg-password', this)" aria-label="Mostrar u ocultar contraseña" title="Ver contraseña">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+            </button>
+          </div>
+        </div>
+        <p id="auth-reg-msg" class="min-h-[18px] text-xs font-semibold text-emerald-300"></p>
+        <button type="submit" class="w-full rounded-xl bg-gradient-to-r from-violet-600 via-purple-600 to-sky-500 py-3 text-sm font-extrabold text-white shadow-lg transition hover:brightness-110 cursor-pointer">Registrar Usuario</button>
+      </form>
+
+      <form id="login-form" onsubmit="handleLogin(event)" class="mt-4 hidden space-y-3">
+        <div>
+          <label for="login-nombre" class="block text-xs font-bold text-sky-300 mb-1">Nombre</label>
+          <input id="login-nombre" type="text" required placeholder="Tu nombre" class="w-full rounded-xl border border-purple-500/30 bg-[#080914] px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:border-sky-400 focus:outline-none" />
+        </div>
+        <div>
+          <label for="login-apellido" class="block text-xs font-bold text-sky-300 mb-1">Apellido</label>
+          <input id="login-apellido" type="text" required placeholder="Tu apellido" class="w-full rounded-xl border border-purple-500/30 bg-[#080914] px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:border-sky-400 focus:outline-none" />
+        </div>
+        <div>
+          <label for="login-curso" class="block text-xs font-bold text-sky-300 mb-1">Curso</label>
+          <select id="login-curso" required class="w-full rounded-xl border border-purple-500/30 bg-[#080914] px-3.5 py-2.5 text-sm text-white focus:border-sky-400 focus:outline-none">
+            <option value="5to">5to Curso</option>
+            <option value="6to">6to Curso</option>
+            <option value="7mo">7mo Curso</option>
+          </select>
+        </div>
+        <div>
+          <label for="login-password" class="block text-xs font-bold text-sky-300 mb-1">Contraseña</label>
+          <div class="relative">
+            <input id="login-password" type="password" required placeholder="Tu contraseña" class="w-full rounded-xl border border-purple-500/30 bg-[#080914] pl-3.5 pr-11 py-2.5 text-sm text-white placeholder-slate-500 focus:border-sky-400 focus:outline-none" />
+            <button type="button" class="pwd-toggle-btn" onclick="togglePasswordVisibility('login-password', this)" aria-label="Mostrar u ocultar contraseña" title="Ver contraseña">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+            </button>
+          </div>
+        </div>
+        <p id="auth-login-msg" class="min-h-[18px] text-xs font-semibold text-rose-300"></p>
+        <button type="submit" class="w-full rounded-xl bg-gradient-to-r from-violet-600 via-purple-600 to-sky-500 py-3 text-sm font-extrabold text-white shadow-lg transition hover:brightness-110 cursor-pointer">Iniciar Sesión</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- APLICACIÓN PRINCIPAL (Sin lista de temas arriba) -->
+  <div class="relative z-10 flex min-h-screen flex-col">
+    <header class="sticky top-0 z-30 border-b border-purple-500/20 bg-[#080812]/90 backdrop-blur-md">
+      <div class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2.5 px-3.5 py-3 sm:px-6">
+        <div class="flex items-center gap-2.5">
+          <div class="flex h-10 w-10 sm:h-11 sm:w-11 items-center justify-center rounded-xl bg-gradient-to-br from-violet-600 to-sky-500 text-lg sm:text-xl font-black text-white shadow-md">🎮</div>
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="text-base sm:text-lg font-extrabold tracking-wide text-white">GAMEDOCE</span>
+              <span id="course-badge" class="rounded-md border border-sky-400/30 bg-purple-500/20 px-2 py-0.5 text-[11px] font-semibold text-sky-300">5to Curso</span>
+            </div>
+            <p class="hidden sm:block text-xs text-slate-400">Retos cada 10–20s • Juegos diferentes • Música motivadora</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-1.5 rounded-xl border border-purple-500/30 bg-slate-900/90 p-1">
+          <button type="button" data-grade="5to" onclick="cycleGrade()" class="grade-btn rounded-lg bg-gradient-to-r from-violet-600 to-sky-500 px-3 py-1.5 text-xs font-extrabold text-white cursor-pointer">5to</button>
+          <button type="button" data-grade="6to" onclick="cycleGrade()" class="grade-btn hidden rounded-lg bg-gradient-to-r from-violet-600 to-sky-500 px-3 py-1.5 text-xs font-extrabold text-white cursor-pointer">6to</button>
+          <button type="button" data-grade="7mo" onclick="cycleGrade()" class="grade-btn hidden rounded-lg bg-gradient-to-r from-violet-600 to-sky-500 px-3 py-1.5 text-xs font-extrabold text-white cursor-pointer">7mo</button>
+          <button type="button" onclick="cycleGrade()" class="rounded-lg px-2 py-1 text-[11px] font-semibold text-sky-300 hover:bg-slate-800 cursor-pointer" title="Cambiar grado">⇄ Grado</button>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button type="button" data-cat="all" onclick="filterGames('all')" class="filter-btn rounded-xl bg-gradient-to-r from-violet-600 to-sky-500 px-3 py-1.5 text-xs font-bold text-white shadow cursor-pointer">Todos</button>
+          <button type="button" data-cat="matematica" onclick="filterGames('matematica')" class="filter-btn rounded-xl border border-sky-400/35 bg-slate-900/85 px-3 py-1.5 text-xs font-semibold text-sky-300 cursor-pointer">📐 Matemática</button>
+          <button type="button" data-cat="lengua" onclick="filterGames('lengua')" class="filter-btn rounded-xl border border-purple-400/35 bg-slate-900/85 px-3 py-1.5 text-xs font-semibold text-purple-300 cursor-pointer">📖 Lengua</button>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button id="ambient-btn" type="button" onclick="toggleAmbient()" class="inline-flex items-center gap-1.5 rounded-xl border border-sky-400/35 bg-slate-900/90 px-2.5 py-1.5 text-xs font-semibold text-sky-300 cursor-pointer">
+            <span id="ambient-icon">🎵</span><span id="ambient-text">Música: ON</span>
+          </button>
+          <button id="sfx-btn" type="button" onclick="toggleSfx()" class="inline-flex items-center gap-1.5 rounded-xl border border-purple-400/35 bg-slate-900/90 px-2.5 py-1.5 text-xs font-semibold text-purple-200 cursor-pointer">
+            <span id="sfx-icon">🔊</span><span id="sfx-text">SFX: ON</span>
+          </button>
+          <div id="student-session-badge" class="hidden items-center gap-1.5 rounded-xl border border-emerald-400/35 bg-emerald-950/35 px-2.5 py-1.5 text-xs font-semibold text-emerald-200">
+            <span id="student-session-name" class="max-w-[120px] truncate">Estudiante</span>
+            <button type="button" onclick="openAuthScreen('login')" class="rounded-md bg-slate-900/90 px-2 py-0.5 text-[11px] font-bold text-sky-300 hover:text-white cursor-pointer">Cambiar</button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Resumen compacto -->
+    <section class="mx-auto w-full max-w-7xl px-3.5 pt-5 pb-2 sm:px-6">
+      <div class="glass-card rounded-2xl p-4 sm:p-5 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+        <div>
+          <span class="text-xs font-bold uppercase tracking-widest text-sky-400">Arcade Educativo • Preguntas cada 10 a 20 Segundos</span>
+          <h2 class="mt-1 text-xl sm:text-2xl font-extrabold text-white">Elige un juego y supera el nivel</h2>
+          <p class="mt-1 text-xs sm:text-sm text-slate-300">Cada vez que llegas a la meta o pierdes y reintentas, el juego cambia su diseño, aumenta la dificultad y te muestra preguntas nuevas.</p>
+        </div>
+        <div class="flex shrink-0 items-center justify-around sm:justify-start gap-4 rounded-xl border border-purple-500/25 bg-[#090915]/90 px-4 py-3">
+          <div class="text-center">
+            <div class="text-xs text-slate-400">Mejor Puntaje</div>
+            <div id="best-score-display" class="text-lg font-black text-sky-400">0 pts</div>
+          </div>
+          <div class="h-8 w-px bg-slate-800"></div>
+          <div class="text-center">
+            <div class="text-xs text-slate-400">Explorados</div>
+            <div id="explored-display" class="text-lg font-black text-purple-400">0 / 18</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Grilla de Juegos -->
+    <main class="mx-auto w-full max-w-7xl flex-1 px-3.5 py-4 sm:px-6">
+      <div id="games-grid" class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3"></div>
+    </main>
+
+    <footer class="border-t border-purple-500/15 bg-[#070710]/85 py-4 text-center text-xs text-slate-400 px-4">
+      GAMEDOCE • Preguntas cada 10–20s • Reintento con nuevos retos • PC y Teléfono
+    </footer>
+  </div>
+
+  <!-- MODAL DE JUEGO -->
+  <div id="game-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/85 p-2 sm:p-5 backdrop-blur-sm">
+    <div class="glass-card w-full max-w-5xl rounded-2xl border border-purple-400/35 p-3 sm:p-5 max-h-[96vh] overflow-y-auto">
+      <div class="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5">
+          <span id="modal-emoji" class="flex h-10 w-10 items-center justify-center rounded-xl border border-sky-400/30 bg-gradient-to-br from-violet-600/35 to-sky-500/25 text-xl">🎮</span>
+          <div>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <h3 id="modal-game-title" class="text-sm sm:text-lg font-extrabold text-white">Juego</h3>
+              <span id="modal-music-tag" class="rounded-full border border-purple-400/35 bg-purple-950/60 px-2.5 py-0.5 text-[11px] font-semibold text-purple-200">🎵 Pista</span>
+            </div>
+            <p id="modal-game-controls" class="text-[11px] text-sky-300 mt-0.5">Controles</p>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-1.5">
+          <div id="hud-readout" class="rounded-xl border border-purple-500/30 bg-[#080914] px-3 py-1.5 text-xs sm:text-sm font-bold text-slate-100">
+            Nivel 1 • Puntos: 0 | Vidas: ❤️❤️❤️
+          </div>
+          <button type="button" onclick="openQuestionGateModal('manual')" class="rounded-xl border border-emerald-400/40 bg-emerald-950/50 px-2.5 py-1.5 text-xs font-bold text-emerald-300 hover:bg-emerald-900/60 cursor-pointer">❓ Pregunta</button>
+          <button type="button" onclick="restartGame()" class="rounded-xl border border-sky-400/35 bg-slate-900 px-2.5 py-1.5 text-xs font-bold text-sky-300 hover:bg-slate-800 cursor-pointer">↻ Nuevo Mapa</button>
+          <button type="button" onclick="closeGameModal()" class="rounded-xl bg-rose-600/90 px-3 py-1.5 text-xs font-bold text-white hover:bg-rose-500 cursor-pointer">✕ Cerrar</button>
+        </div>
+      </div>
+
+      <div class="relative overflow-hidden rounded-2xl border border-purple-500/25 bg-[#060711]">
+        <canvas id="arcade-canvas" width="860" height="450"></canvas>
+
+        <!-- Overlay de Pregunta -->
+        <div id="question-overlay" class="hidden absolute inset-0 z-20 flex items-center justify-center bg-black/84 p-3 sm:p-5 backdrop-blur-sm overflow-y-auto">
+          <div class="chalkboard-box w-full max-w-xl rounded-2xl p-4 sm:p-6 text-white">
+            <div class="flex flex-wrap items-center justify-between gap-2 text-xs font-bold uppercase tracking-wider text-emerald-200 mb-2">
+              <span id="q-level-badge">Nivel 1 • Reto</span>
+              <span id="q-topic-badge" class="rounded-full bg-black/40 px-2.5 py-1 text-sky-200">Tema</span>
+            </div>
+            <p id="q-prompt" class="text-base sm:text-xl font-extrabold leading-snug text-white mt-2">¿Pregunta?</p>
+            <div id="q-options" class="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+            <p id="q-feedback" class="mt-3 min-h-[20px] text-xs font-semibold text-amber-200"></p>
+          </div>
+        </div>
+
+        <!-- Overlay de Resultado -->
+        <div id="result-overlay" class="hidden absolute inset-0 z-10 flex flex-col items-center justify-center bg-[#060711]/92 p-5 text-center backdrop-blur-sm">
+          <span id="result-tag" class="mb-2 rounded-full border border-sky-400/40 bg-violet-950/75 px-4 py-1 text-xs font-bold uppercase tracking-wider text-sky-300">Fin</span>
+          <h4 id="result-title" class="text-2xl sm:text-3xl font-black text-white">¡Inténtalo de Nuevo!</h4>
+          <p id="result-desc" class="mt-2 max-w-md text-xs sm:text-sm text-slate-300">Resumen de la partida.</p>
+          <div class="mt-5 flex flex-wrap justify-center gap-3">
+            <button type="button" onclick="restartGame()" class="rounded-xl bg-gradient-to-r from-violet-600 to-sky-500 px-5 py-2.5 text-sm font-bold text-white shadow-lg cursor-pointer">
+              🔄 Jugar de Nuevo (Diferente Reto)
+            </button>
+            <button type="button" onclick="closeGameModal()" class="rounded-xl border border-slate-600 bg-slate-900 px-5 py-2.5 text-sm font-bold text-slate-200 hover:bg-slate-800 cursor-pointer">Volver al Menú</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Controles Táctiles -->
+      <div class="mt-3 flex flex-col sm:flex-row items-center justify-between gap-3 rounded-xl border border-purple-500/20 bg-[#090a17]/95 px-3 py-2.5">
+        <div class="grid grid-cols-3 gap-1.5 w-36 sm:w-auto sm:flex sm:items-center">
+          <button type="button" onpointerdown="setVirtualKey('arrowleft', true)" onpointerup="setVirtualKey('arrowleft', false)" onpointerleave="setVirtualKey('arrowleft', false)" class="touch-pad-btn flex h-11 w-full sm:w-12 items-center justify-center rounded-xl border border-slate-700 bg-slate-900 text-base font-black text-slate-200 cursor-pointer">←</button>
+          <div class="flex flex-col sm:flex-row gap-1.5">
+            <button type="button" onpointerdown="setVirtualKey('arrowup', true)" onpointerup="setVirtualKey('arrowup', false)" onpointerleave="setVirtualKey('arrowup', false)" class="touch-pad-btn flex h-11 w-full sm:w-12 items-center justify-center rounded-xl border border-sky-400/50 bg-violet-950/70 text-base font-black text-sky-300 cursor-pointer">↑</button>
+            <button type="button" onpointerdown="setVirtualKey('arrowdown', true)" onpointerup="setVirtualKey('arrowdown', false)" onpointerleave="setVirtualKey('arrowdown', false)" class="touch-pad-btn flex h-11 w-full sm:w-12 items-center justify-center rounded-xl border border-slate-700 bg-slate-900 text-base font-black text-slate-200 cursor-pointer">↓</button>
+          </div>
+          <button type="button" onpointerdown="setVirtualKey('arrowright', true)" onpointerup="setVirtualKey('arrowright', false)" onpointerleave="setVirtualKey('arrowright', false)" class="touch-pad-btn flex h-11 w-full sm:w-12 items-center justify-center rounded-xl border border-slate-700 bg-slate-900 text-base font-black text-slate-200 cursor-pointer">→</button>
+        </div>
+        <div id="action-buttons-bar" class="flex flex-wrap items-center justify-center sm:justify-end gap-2 w-full sm:w-auto"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ---------- MOSTRAR / OCULTAR CONTRASEÑA ----------
+    function togglePasswordVisibility(inputId, btn) {
+      const inp = document.getElementById(inputId);
+      if (!inp) return;
+      const isPwd = inp.type === 'password';
+      inp.type = isPwd ? 'text' : 'password';
+      btn.innerHTML = isPwd
+        ? '<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"/></svg>'
+        : '<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>';
+    }
+
+    // ---------- USUARIOS (LOCALSTORAGE) ----------
+    let currentUser = null;
+    function loadSavedUsers() {
+      try { return JSON.parse(localStorage.getItem('gamedoce_users') || '[]'); } catch { return []; }
+    }
+    function saveUsers(users) { localStorage.setItem('gamedoce_users', JSON.stringify(users)); }
+    function openAuthScreen(tab = 'register') {
+      document.getElementById('auth-screen').classList.remove('hidden');
+      document.getElementById('auth-screen').classList.add('flex');
+      switchAuthTab(tab);
+    }
+    function switchAuthTab(tab) {
+      const reg = document.getElementById('register-form');
+      const log = document.getElementById('login-form');
+      const tr = document.getElementById('tab-register');
+      const tl = document.getElementById('tab-login');
+      if (tab === 'register') {
+        reg.classList.remove('hidden'); log.classList.add('hidden');
+        tr.className = 'rounded-lg bg-gradient-to-r from-violet-600 to-sky-500 py-2 text-xs font-extrabold text-white cursor-pointer';
+        tl.className = 'rounded-lg py-2 text-xs font-bold text-slate-300 hover:text-white cursor-pointer';
+      } else {
+        log.classList.remove('hidden'); reg.classList.add('hidden');
+        tl.className = 'rounded-lg bg-gradient-to-r from-violet-600 to-sky-500 py-2 text-xs font-extrabold text-white cursor-pointer';
+        tr.className = 'rounded-lg py-2 text-xs font-bold text-slate-300 hover:text-white cursor-pointer';
+      }
+    }
+    function handleRegister(e) {
+      e.preventDefault();
+      const nombre = document.getElementById('reg-nombre').value.trim();
+      const apellido = document.getElementById('reg-apellido').value.trim();
+      const curso = document.getElementById('reg-curso').value;
+      const password = document.getElementById('reg-password').value;
+      const users = loadSavedUsers();
+      users.push({ nombre, apellido, curso, password });
+      saveUsers(users);
+      currentUser = { nombre, apellido, curso };
+      document.getElementById('auth-reg-msg').textContent = '¡Cuenta creada! Entrando...';
+      setTimeout(() => {
+        document.getElementById('auth-screen').classList.add('hidden');
+        document.getElementById('student-session-badge').classList.remove('hidden');
+        document.getElementById('student-session-badge').classList.add('flex');
+        document.getElementById('student-session-name').textContent = `${nombre} ${apellido}`;
+        selectGrade(curso);
+      }, 450);
+    }
+    function handleLogin(e) {
+      e.preventDefault();
+      const nombre = document.getElementById('login-nombre').value.trim();
+      const apellido = document.getElementById('login-apellido').value.trim();
+      const curso = document.getElementById('login-curso').value;
+      const password = document.getElementById('login-password').value;
+      const users = loadSavedUsers();
+      const found = users.find(u => u.nombre.toLowerCase() === nombre.toLowerCase() && u.apellido.toLowerCase() === apellido.toLowerCase() && u.password === password);
+      if (!found && users.length > 0) {
+        document.getElementById('auth-login-msg').textContent = 'Datos incorrectos. Revisa tu nombre o contraseña.';
+        return;
+      }
+      currentUser = { nombre, apellido, curso: found ? found.curso : curso };
+      document.getElementById('auth-screen').classList.add('hidden');
+      document.getElementById('student-session-badge').classList.remove('hidden');
+      document.getElementById('student-session-badge').classList.add('flex');
+      document.getElementById('student-session-name').textContent = `${nombre} ${apellido}`;
+      selectGrade(currentUser.curso);
+    }
+
+    // ---------- AUDIO MOTIVADOR CON MÚLTIPLES PISTAS DIFERENTES ----------
+    const AudioSystem = (() => {
+      let ctx = null, ambientOn = true, sfxOn = true, musicTimer = null, step = 0, trackIdx = 0;
+      const TRACKS = [
+        { name: 'Ritmo Neón', tempo: 175, wave: 'triangle', notes: [261.6, 329.6, 392.0, 523.3, 392.0, 440.0, 523.3, 659.3] },
+        { name: 'Electro Turbo', tempo: 150, wave: 'sawtooth', notes: [293.7, 370.0, 440.0, 587.3, 440.0, 587.3, 659.3, 740.0] },
+        { name: 'Galaxia Pop', tempo: 190, wave: 'square', notes: [329.6, 392.0, 493.9, 659.3, 587.3, 493.9, 440.0, 392.0] },
+        { name: 'Brisa Arcade', tempo: 210, wave: 'sine', notes: [349.2, 440.0, 523.3, 698.5, 587.3, 523.3, 440.0, 349.2] },
+        { name: 'Furia Retro', tempo: 145, wave: 'square', notes: [220.0, 261.6, 329.6, 440.0, 392.0, 329.6, 293.7, 261.6] },
+        { name: 'Pulso Campeón', tempo: 165, wave: 'triangle', notes: [392.0, 493.9, 587.3, 784.0, 659.3, 587.3, 523.3, 493.9] }
+      ];
+      function getCtx() {
+        if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
+        if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+        return ctx;
+      }
+      function startMusic(idx = 0) {
+        trackIdx = idx % TRACKS.length;
+        if (musicTimer) clearInterval(musicTimer);
+        step = 0;
+        const t = TRACKS[trackIdx];
+        musicTimer = setInterval(() => {
+          if (!ambientOn) return;
+          const c = getCtx();
+          const osc = c.createOscillator();
+          const g = c.createGain();
+          osc.type = t.wave;
+          osc.frequency.setValueAtTime(t.notes[step % t.notes.length], c.currentTime);
+          g.gain.setValueAtTime(0.035, c.currentTime);
+          g.gain.exponentialRampToValueAtTime(0.001, c.currentTime + (t.tempo / 1000) * 0.88);
+          osc.connect(g); g.connect(c.destination);
+          osc.start(); osc.stop(c.currentTime + (t.tempo / 1000) * 0.9);
+          step++;
+        }, t.tempo);
+        return t.name;
+      }
+      function playEffect(type) {
+        if (!sfxOn) return;
+        const c = getCtx();
+        const osc = c.createOscillator();
+        const g = c.createGain();
+        osc.connect(g); g.connect(c.destination);
+        const now = c.currentTime;
+        if (type === 'correct') {
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(523, now);
+          osc.frequency.setValueAtTime(659, now + 0.08);
+          osc.frequency.setValueAtTime(784, now + 0.16);
+          g.gain.setValueAtTime(0.12, now);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+          osc.start(now); osc.stop(now + 0.36);
+        } else if (type === 'hit') {
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(190, now);
+          osc.frequency.exponentialRampToValueAtTime(60, now + 0.25);
+          g.gain.setValueAtTime(0.12, now);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+          osc.start(now); osc.stop(now + 0.27);
+        } else {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(480, now);
+          osc.frequency.exponentialRampToValueAtTime(720, now + 0.12);
+          g.gain.setValueAtTime(0.08, now);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+          osc.start(now); osc.stop(now + 0.15);
+        }
+      }
+      return {
+        startMusic,
+        playEffect,
+        toggleAmbient: () => { ambientOn = !ambientOn; return ambientOn; },
+        toggleSfx: () => { sfxOn = !sfxOn; return sfxOn; },
+        getTrackName: (i) => TRACKS[i % TRACKS.length].name
+      };
+    })();
+
+    function toggleAmbient() {
+      const on = AudioSystem.toggleAmbient();
+      document.getElementById('ambient-text').textContent = on ? 'Música: ON' : 'Música: OFF';
+    }
+    function toggleSfx() {
+      const on = AudioSystem.toggleSfx();
+      document.getElementById('sfx-text').textContent = on ? 'SFX: ON' : 'SFX: OFF';
+    }
+
+    // ---------- BASE DE JUEGOS ÚNICOS (SIN REPETIR MECÁNICAS) ----------
+    const UNIQUE_GAMES = [
+      { id: 'u1', subject: 'matematica', emoji: '🦸', title: 'Salto Numérico', mechanic: 'platformer', musicIdx: 0, topic: 'Suma y resta', controls: 'Flechas ← → para moverte • Espacio/↑ para saltar a la bandera' },
+      { id: 'u2', subject: 'matematica', emoji: '🚀', title: 'Nave Estelar', mechanic: 'spaceshooter', musicIdx: 1, topic: 'Multiplicación', controls: 'Flechas/WASD para mover • Espacio para disparar meteoritos' },
+      { id: 'u3', subject: 'matematica', emoji: '🧱', title: 'Rompebloques Turbo', mechanic: 'breakout', musicIdx: 2, topic: 'División', controls: 'Ratón o ← → para mover la barra • ¡Rompe todos los bloques!' },
+      { id: 'u4', subject: 'matematica', emoji: '🧠', title: 'Memoria Relámpago', mechanic: 'memory', musicIdx: 3, topic: 'Fracciones', controls: 'Haz clic en dos cartas para encontrar parejas iguales' },
+      { id: 'u5', subject: 'matematica', emoji: '🏎️', title: 'Carrera Extrema', mechanic: 'carrace', musicIdx: 4, topic: 'Decimales', controls: '← → para esquivar obstáculos • Llega a la meta' },
+      { id: 'u6', subject: 'matematica', emoji: '🐍', title: 'Serpiente Neón', mechanic: 'snake', musicIdx: 5, topic: 'Valor posicional', controls: 'Flechas para guiar a la serpiente y atrapar estrellas' },
+      { id: 'u7', subject: 'matematica', emoji: '🎯', title: 'Tiro al Blanco', mechanic: 'shooter', musicIdx: 1, topic: 'Ángulos y áreas', controls: 'Clic o toque directo en los blancos en movimiento' },
+      { id: 'u8', subject: 'matematica', emoji: '⚡', title: 'Reflejo Numérico', mechanic: 'whack', musicIdx: 0, topic: 'Perímetro', controls: 'Toca los cuadros iluminados antes de que desaparezcan' },
+      { id: 'u9', subject: 'matematica', emoji: '🧩', title: 'Laberinto Express', mechanic: 'maze', musicIdx: 3, topic: 'Potencias', controls: 'Flechas para llegar al portal dorado sin tocar muros' },
+      { id: 'u10', subject: 'lengua', emoji: '🏃', title: 'Corredor de Acentos', mechanic: 'runner', musicIdx: 4, topic: 'Agudas, graves, esdrújulas', controls: 'Espacio / ↑ para saltar obstáculos' },
+      { id: 'u11', subject: 'lengua', emoji: '🎹', title: 'Secuencia Musical', mechanic: 'simon', musicIdx: 2, topic: 'Verbos y tiempos', controls: 'Memoriza el orden de los colores y repítelo con clic' },
+      { id: 'u12', subject: 'lengua', emoji: '⭕', title: 'Tres en Raya Pro', mechanic: 'tictactoe', musicIdx: 5, topic: 'Sustantivos y adjetivos', controls: 'Haz clic en una casilla para vencer a la IA' },
+      { id: 'u13', subject: 'lengua', emoji: '🍎', title: 'Atrapa Estrellas', mechanic: 'catcher', musicIdx: 0, topic: 'Signos de puntuación', controls: '← → o ratón para atrapar estrellas y evitar bombas' },
+      { id: 'u14', subject: 'lengua', emoji: '❌', title: 'Esquiva Láser', mechanic: 'dodger', musicIdx: 1, topic: 'Sinónimos y antónimos', controls: 'Mueve tu escudo con ← → ↑ ↓ para sobrevivir' },
+      { id: 'u15', subject: 'lengua', emoji: '💎', title: 'Cazador de Gemas', mechanic: 'gemhunt', musicIdx: 3, topic: 'Uso de b y v', controls: 'Mueve al personaje para recoger todas las gemas' },
+      { id: 'u16', subject: 'lengua', emoji: '🎈', title: 'Explota Globos', mechanic: 'balloons', musicIdx: 2, topic: 'Sílaba tónica', controls: 'Haz clic en los globos antes de que escapen arriba' },
+      { id: 'u17', subject: 'lengua', emoji: '🪙', title: 'Salto de Monedas', mechanic: 'coinjump', musicIdx: 5, topic: 'Sujeto y predicado', controls: 'Flechas para recolectar monedas en el aire' },
+      { id: 'u18', subject: 'lengua', emoji: '🌀', title: 'Órbita Giratoria', mechanic: 'orbit', musicIdx: 4, topic: 'Comprensión lectora', controls: 'Haz clic o Espacio cuando la bola pase por la zona azul' }
+    ];
+
+    // Banco amplio de preguntas por materia y curso (para no repetir al reintentar)
+    const QUESTION_BANK = {
+      matematica: [
+        { q: '¿Cuánto es 485 + 237?', opts: ['712', '722', '732', '702'], ans: 1 },
+        { q: '¿Cuánto es 24 × 15?', opts: ['340', '360', '380', '320'], ans: 1 },
+        { q: '¿Cuánto es 144 ÷ 12?', opts: ['11', '12', '13', '14'], ans: 1 },
+        { q: '¿Cuánto es 2/5 + 1/5?', opts: ['3/10', '3/5', '2/25', '1/5'], ans: 1 },
+        { q: 'En 4.582, ¿qué valor tiene el 5?', opts: ['5 U', '5 D', '5 C', '5 UM'], ans: 2 },
+        { q: '¿Cuál número decimal es mayor?', opts: ['0,45', '0,5', '0,09', '0,38'], ans: 1 },
+        { q: '¿Cuánto es 3,4 + 2,5?', opts: ['5,9', '5,8', '6,0', '5,45'], ans: 0 },
+        { q: 'Un ángulo de 90° exactos se llama:', opts: ['Recto', 'Agudo', 'Obtuso', 'Llano'], ans: 0 },
+        { q: 'Perímetro de un cuadrado de lado 6 cm:', opts: ['24 cm', '36 cm', '12 cm', '18 cm'], ans: 0 },
+        { q: 'Área de un rectángulo de 7 × 4 cm:', opts: ['28 cm²', '22 cm²', '11 cm²', '14 cm²'], ans: 0 },
+        { q: '¿Cuántos cm tiene 1 metro?', opts: ['100 cm', '10 cm', '1.000 cm', '50 cm'], ans: 0 },
+        { q: '¿Qué número sigue en 2, 5, 8, 11, ...?', opts: ['14', '13', '15', '12'], ans: 0 },
+        { q: '¿Cuánto es 9 × 8?', opts: ['72', '64', '81', '56'], ans: 0 },
+        { q: '¿Cuál de estos números es primo?', opts: ['17', '15', '21', '27'], ans: 0 },
+        { q: 'El mcm de 4 y 6 es:', opts: ['12', '24', '6', '8'], ans: 0 },
+        { q: 'El 50% de 80 es:', opts: ['40', '20', '50', '16'], ans: 0 },
+        { q: '¿Cuánto es 3² (3 al cuadrado)?', opts: ['9', '6', '12', '8'], ans: 0 },
+        { q: '¿Cuánto es √81?', opts: ['9', '18', '27', '8'], ans: 0 }
+      ],
+      lengua: [
+        { q: 'La palabra "canción" es:', opts: ['Aguda', 'Grave', 'Esdrújula', 'Sin tilde'], ans: 0 },
+        { q: 'La palabra "pájaro" es:', opts: ['Esdrújula', 'Aguda', 'Grave', 'Monosílaba'], ans: 0 },
+        { q: 'En "Los niños corren", ¿cuál es el verbo?', opts: ['corren', 'niños', 'los', 'parque'], ans: 0 },
+        { q: 'En "el perro veloz", el adjetivo es:', opts: ['veloz', 'perro', 'el', 'salta'], ans: 0 },
+        { q: '¿Qué signo cierra una pregunta?', opts: ['?', '!', ',', ';'], ans: 0 },
+        { q: '¿Cuál es un sustantivo propio?', opts: ['Guayaquil', 'ciudad', 'río', 'escuela'], ans: 0 },
+        { q: 'Colectivo de "abeja":', opts: ['enjambre', 'manada', 'bosque', 'flota'], ans: 0 },
+        { q: 'Sinónimo de "rápido":', opts: ['veloz', 'lento', 'pesado', 'oscuro'], ans: 0 },
+        { q: 'Antónimo de "subir":', opts: ['bajar', 'trepar', 'elevar', 'ascender'], ans: 0 },
+        { q: 'Antes de "l" o "r" se escribe:', opts: ['b (bl, br)', 'v (vl, vr)', 'h', 'q'], ans: 0 },
+        { q: 'En "El gato duerme", el sujeto es:', opts: ['El gato', 'duerme', 'en', 'sofá'], ans: 0 },
+        { q: '"Sus ojos eran dos luceros" es:', opts: ['Metáfora', 'Hipérbole', 'Símil', 'Rima'], ans: 0 },
+        { q: 'El plural de "pez" se escribe:', opts: ['peces', 'pezs', 'peses', 'peczes'], ans: 0 },
+        { q: '¿Cuál es un pronombre personal?', opts: ['nosotros', 'casa', 'correr', 'azul'], ans: 0 },
+        { q: 'En "Llegaremos mañana", "mañana" es adverbio de:', opts: ['Tiempo', 'Lugar', 'Modo', 'Duda'], ans: 0 },
+        { q: 'Cada línea de un poema se llama:', opts: ['Verso', 'Párrafo', 'Columna', 'Tabla'], ans: 0 }
+      ]
+    };
+
+    let currentGrade = '5to', currentFilter = 'all', bestScore = 0;
+    const exploredGames = new Set();
+    let usedQIndices = new Set();
+    let playCount = 0; // Aumenta en cada reintento para cambiar forma/dificultad
+
+    function cycleGrade() {
+      const order = ['5to', '6to', '7mo'];
+      selectGrade(order[(order.indexOf(currentGrade) + 1) % order.length]);
+    }
+    function selectGrade(grade) {
+      currentGrade = grade;
+      document.querySelectorAll('.grade-btn').forEach(btn => btn.classList.toggle('hidden', btn.dataset.grade !== grade));
+      document.getElementById('course-badge').textContent = `${grade} Curso`;
+      renderGamesGrid();
+    }
+    function filterGames(cat) {
+      currentFilter = cat;
+      document.querySelectorAll('.filter-btn').forEach(btn => {
+        const active = btn.dataset.cat === cat;
+        btn.className = active
+          ? 'filter-btn rounded-xl bg-gradient-to-r from-violet-600 to-sky-500 px-3 py-1.5 text-xs font-bold text-white shadow cursor-pointer'
+          : 'filter-btn rounded-xl border border-purple-500/30 bg-slate-900/85 px-3 py-1.5 text-xs font-semibold text-slate-300 cursor-pointer';
+      });
+      renderGamesGrid();
+    }
+    function renderGamesGrid() {
+      const list = currentFilter === 'all' ? UNIQUE_GAMES : UNIQUE_GAMES.filter(g => g.subject === currentFilter);
+      document.getElementById('explored-display').textContent = `${exploredGames.size} / ${UNIQUE_GAMES.length}`;
+      document.getElementById('games-grid').innerHTML = list.map(g => `
+        <article onclick="startGame('${g.id}')" class="game-card rounded-2xl p-4 sm:p-5 flex flex-col justify-between cursor-pointer">
+          <div>
+            <div class="flex items-start justify-between gap-2">
+              <div class="flex h-12 w-12 items-center justify-center rounded-2xl border border-purple-400/30 bg-gradient-to-br from-violet-600/30 to-sky-500/20 text-2xl">${g.emoji}</div>
+              <span class="rounded-full border ${exploredGames.has(g.id) ? 'border-emerald-400/35 bg-emerald-500/15 text-emerald-300' : 'border-sky-400/30 bg-sky-500/15 text-sky-300'} px-2.5 py-0.5 text-[11px] font-semibold">
+                ${exploredGames.has(g.id) ? 'Jugado' : 'Nuevo'}
+              </span>
+            </div>
+            <div class="mt-3">
+              <h3 class="text-base font-extrabold text-white">${g.title}</h3>
+              <p class="mt-1 text-xs text-slate-300">${g.controls}</p>
+              <div class="mt-2.5 inline-block rounded-md bg-slate-900/90 border border-slate-700/80 px-2 py-1 text-[11px] text-sky-300">🎵 Pista: ${AudioSystem.getTrackName(g.musicIdx)}</div>
+            </div>
+          </div>
+          <div class="mt-4 flex items-center justify-between border-t border-slate-800/90 pt-3 text-xs font-bold text-sky-400">
+            <span>Jugar ahora</span><span>→</span>
+          </div>
+        </article>
+      `).join('');
+    }
+
+    // ---------- PARTÍCULAS Y SPLASH ----------
+    function buildAmbientParticles() {
+      const c = document.getElementById('ambient-particles');
+      c.innerHTML = Array.from({ length: 12 }, (_, i) => {
+        const s = 14 + (i % 4) * 10;
+        return `<div class="soft-bubble" style="width:${s}px;height:${s}px;left:${(i * 8 + 4) % 94}%;animation-duration:${11 + (i % 5) * 2}s;animation-delay:-${i}s"></div>`;
+      }).join('');
+    }
+    let splashDone = false;
+    function launchArcadeFromSplash() {
+      if (splashDone) return; splashDone = true;
+      AudioSystem.startMusic(0);
+      AudioSystem.playEffect('correct');
+      document.getElementById('gamepad-hero').classList.add('gamepad-blast');
+      setTimeout(() => {
+        document.getElementById('splash-screen').classList.add('hidden-splash');
+        openAuthScreen(loadSavedUsers().length > 0 ? 'login' : 'register');
+      }, 420);
+    }
+
+    // ---------- PREGUNTAS CADA 10 A 20 SEGUNDOS (Y AL LLEGAR A LA META) ----------
+    let nextQuestionAtMs = 0, questionPaused = false, activeQuestionData = null, pendingAfterGoal = null;
+    function scheduleNextQuestionTimer() {
+      const delayMs = 10000 + Math.floor(Math.random() * 10001); // 10 a 20 segundos
+      nextQuestionAtMs = performance.now() + delayMs;
+    }
+    function getFreshQuestion(subject) {
+      const pool = QUESTION_BANK[subject] || QUESTION_BANK.matematica;
+      let candidates = pool.map((q, i) => ({ ...q, key: `${subject}-${i}` })).filter(x => !usedQIndices.has(x.key));
+      if (candidates.length === 0) {
+        pool.forEach((_, i) => usedQIndices.delete(`${subject}-${i}`));
+        candidates = pool.map((q, i) => ({ ...q, key: `${subject}-${i}` }));
+      }
+      const chosen = candidates[Math.floor(Math.random() * candidates.length)];
+      usedQIndices.add(chosen.key);
+      return chosen;
+    }
+    function openQuestionGateModal(mode = 'timed', onWin = null) {
+      if (ended || questionPaused || !activeGame) return;
+      questionPaused = true;
+      pendingAfterGoal = onWin;
+      activeQuestionData = getFreshQuestion(activeGame.subject);
+      document.getElementById('q-level-badge').textContent =
+        mode === 'goal' ? `🏁 ¡Meta Alcanzada! • Pregunta Nivel ${gameState.level}` :
+        mode === 'manual' ? `❓ Pregunta Nivel ${gameState.level}` :
+        `⏱️ Reto Rápido (10–20s) • Nivel ${gameState.level}`;
+      document.getElementById('q-topic-badge').textContent = activeGame.topic;
+      document.getElementById('q-prompt').textContent = activeQuestionData.q;
+      document.getElementById('q-feedback').textContent = '';
+      document.getElementById('q-options').innerHTML = activeQuestionData.opts.map((opt, idx) => `
+        <button type="button" onclick="answerLevelQuestion(${idx})" class="w-full rounded-xl border border-emerald-300/35 bg-black/35 px-4 py-3 text-left text-sm font-bold text-white transition hover:bg-emerald-500/25 cursor-pointer">
+          <span class="mr-2 text-sky-300">${String.fromCharCode(65 + idx)}.</span>${opt}
+        </button>
+      `).join('');
+      document.getElementById('question-overlay').classList.remove('hidden');
+    }
+    function answerLevelQuestion(idx) {
+      if (!activeQuestionData) return;
+      const fb = document.getElementById('q-feedback');
+      const ok = idx === activeQuestionData.ans;
+      if (ok) {
+        fb.className = 'mt-3 min-h-[20px] text-xs font-bold text-emerald-300';
+        fb.textContent = '¡Correcto! +150 pts y sube la dificultad.';
+        AudioSystem.playEffect('correct');
+        gameState.score += 150;
+        gameState.level++;
+        gameState.difficulty += 0.25;
+      } else {
+        fb.className = 'mt-3 min-h-[20px] text-xs font-bold text-rose-300';
+        fb.textContent = `Incorrecto. Era: "${activeQuestionData.opts[activeQuestionData.ans]}". -1 vida.`;
+        AudioSystem.playEffect('hit');
+        gameState.lives--;
+      }
+      scheduleNextQuestionTimer();
+      setTimeout(() => {
+        document.getElementById('question-overlay').classList.add('hidden');
+        questionPaused = false;
+        const cb = pendingAfterGoal; pendingAfterGoal = null;
+        if (gameState.lives <= 0) {
+          endGame(false, 'Te quedaste sin vidas. ¡Al volver a jugar saldrán nuevos retos!');
+        } else if (typeof cb === 'function') {
+          cb();
+        }
+      }, 750);
+    }
+
+    // ---------- MOTOR DE JUEGOS ----------
+    const canvas = document.getElementById('arcade-canvas');
+    const ctx = canvas.getContext('2d');
+    const keys = {};
+    const pointer = { x: 430, y: 225 };
+    let activeGame = null, rafId = null, ended = false, gameState = {};
+
+    function setVirtualKey(k, down) { keys[k] = down; if (down && activeGame && !ended && !questionPaused) triggerAction(k); }
+    window.addEventListener('keydown', e => {
+      const k = e.key.toLowerCase(); keys[k] = true;
+      if (activeGame && !ended && !questionPaused) {
+        if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) e.preventDefault();
+        triggerAction(k);
+      }
+    });
+    window.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+
+    function getCanvasCoords(clientX, clientY) {
+      const r = canvas.getBoundingClientRect();
+      return { x: ((clientX - r.left) / r.width) * canvas.width, y: ((clientY - r.top) / r.height) * canvas.height };
+    }
+    canvas.addEventListener('mousemove', e => { const p = getCanvasCoords(e.clientX, e.clientY); pointer.x = p.x; pointer.y = p.y; });
+    canvas.addEventListener('mousedown', e => {
+      const p = getCanvasCoords(e.clientX, e.clientY); pointer.x = p.x; pointer.y = p.y;
+      if (activeGame && !ended && !questionPaused) handleCanvasClick(p.x, p.y);
+    });
+    canvas.addEventListener('touchstart', e => {
+      if (e.touches[0]) {
+        const p = getCanvasCoords(e.touches[0].clientX, e.touches[0].clientY); pointer.x = p.x; pointer.y = p.y;
+        if (activeGame && !ended && !questionPaused) handleCanvasClick(p.x, p.y);
+      }
+    }, { passive: true });
+
+    function startGame(id) {
+      const meta = UNIQUE_GAMES.find(g => g.id === id);
+      if (!meta) return;
+      activeGame = meta;
+      exploredGames.add(meta.id);
+      renderGamesGrid();
+      const trackName = AudioSystem.startMusic(meta.musicIdx);
+      document.getElementById('modal-emoji').textContent = meta.emoji;
+      document.getElementById('modal-game-title').textContent = meta.title;
+      document.getElementById('modal-music-tag').textContent = `🎵 ${trackName}`;
+      document.getElementById('modal-game-controls').textContent = meta.controls;
+      document.getElementById('action-buttons-bar').innerHTML = `
+        <button type="button" onpointerdown="triggerAction(' ')" class="touch-pad-btn rounded-xl border border-sky-400/40 bg-gradient-to-r from-violet-600/45 to-sky-500/35 px-4 py-2 text-xs font-extrabold text-white cursor-pointer">⚡ Acción / Saltar</button>
+      `;
+      document.getElementById('game-modal').classList.remove('hidden');
+      document.getElementById('game-modal').classList.add('flex');
+      setupGame(meta);
+    }
+
+    function restartGame() {
+      if (!activeGame) return;
+      playCount++; // Cada reintento varía mapa, velocidad y preguntas
+      usedQIndices.clear();
+      document.getElementById('question-overlay').classList.add('hidden');
+      document.getElementById('result-overlay').classList.add('hidden');
+      AudioSystem.startMusic(activeGame.musicIdx + playCount);
+      setupGame(activeGame);
+    }
+
+    function closeGameModal() {
+      if (rafId) cancelAnimationFrame(rafId);
+      activeGame = null; questionPaused = false;
+      document.getElementById('game-modal').classList.add('hidden');
+      document.getElementById('game-modal').classList.remove('flex');
+      AudioSystem.startMusic(0);
+    }
+
+    function endGame(win, msg) {
+      ended = true;
+      if (gameState.score > bestScore) {
+        bestScore = gameState.score;
+        document.getElementById('best-score-display').textContent = `${bestScore} pts`;
+      }
+      document.getElementById('result-tag').textContent = win ? '¡Victoria!' : 'Fin del Intento';
+      document.getElementById('result-title').textContent = win ? '¡Excelente!' : '¡Vuelve a Intentarlo!';
+      document.getElementById('result-desc').textContent = `${msg} • Nivel ${gameState.level} • Puntaje: ${gameState.score} pts`;
+      document.getElementById('result-overlay').classList.remove('hidden');
+    }
+
+    function setupGame(meta) {
+      if (rafId) cancelAnimationFrame(rafId);
+      ended = false; questionPaused = false;
+      const diff = 1 + (playCount * 0.15);
+      gameState = {
+        mechanic: meta.mechanic, level: 1, score: 0, lives: 3, difficulty: diff, tick: 0,
+        variant: playCount % 3
+      };
+      buildMechanicLayout(meta.mechanic);
+      scheduleNextQuestionTimer();
+      rafId = requestAnimationFrame(loop);
+    }
+
+    function buildMechanicLayout(m) {
+      const v = gameState.variant;
+      if (m === 'platformer') {
+        gameState.mx = 60; gameState.my = 340; gameState.mvx = 0; gameState.mvy = 0; gameState.grounded = false;
+        gameState.platforms = [
+          { x: 0, y: 390, w: 860, h: 60 },
+          { x: 140 + v * 30, y: 310, w: 145, h: 18 },
+          { x: 360 - v * 20, y: 240, w: 155, h: 18 },
+          { x: 590, y: 175 + v * 15, w: 165, h: 18 }
+        ];
+        gameState.flag = { x: 765, y: 110 + v * 15 };
+        gameState.enemies = [{ x: 320, y: 368, vx: 2.2 * gameState.difficulty, minX: 180, maxX: 540 }];
+      } else if (m === 'spaceshooter') {
+        gameState.rx = 120; gameState.ry = 225; gameState.shots = []; gameState.meteors = [];
+      } else if (m === 'breakout') {
+        gameState.px = 430; gameState.bx = 430; gameState.by = 280; gameState.bvx = 4.2 * gameState.difficulty; gameState.bvy = -4.2 * gameState.difficulty;
+        gameState.bricks = Array.from({ length: 18 }, (_, i) => ({ x: 85 + (i % 6) * 118, y: 55 + Math.floor(i / 6) * 34, w: 102, h: 22, hit: false }));
+      } else if (m === 'memory') {
+        const syms = ['⭐', '⚡', '🚀', '💎', '🎯', '🔥'].sort(() => Math.random() - 0.5);
+        const deck = [...syms, ...syms].sort(() => Math.random() - 0.5);
+        gameState.cards = deck.map((sym, i) => ({ x: 150 + (i % 4) * 150, y: 75 + Math.floor(i / 4) * 115, w: 110, h: 85, sym, open: false, matched: false }));
+        gameState.sel = [];
+      } else if (m === 'carrace') {
+        gameState.cx = 430; gameState.obs = []; gameState.dist = 0; gameState.goal = 1200;
+      } else if (m === 'snake') {
+        gameState.seg = [{ x: 200, y: 220 }, { x: 180, y: 220 }, { x: 160, y: 220 }]; gameState.dx = 1; gameState.dy = 0;
+        gameState.food = { x: 520, y: 220 };
+      } else if (m === 'shooter') {
+        gameState.targets = Array.from({ length: 5 }, (_, i) => ({ x: 140 + i * 140, y: 120 + (i % 2) * 120, r: 28, vx: (i % 2 ? 2 : -2) * gameState.difficulty, hit: false }));
+      } else if (m === 'whack') {
+        gameState.holes = Array.from({ length: 6 }, (_, i) => ({ x: 200 + (i % 3) * 230, y: 140 + Math.floor(i / 3) * 170, active: false }));
+        gameState.activeIdx = Math.floor(Math.random() * 6); gameState.holes[gameState.activeIdx].active = true;
+      } else if (m === 'maze') {
+        gameState.px = 70; gameState.py = 70;
+        gameState.walls = [{ x: 180, y: 0, w: 22, h: 300 }, { x: 350, y: 150, w: 22, h: 300 }, { x: 520, y: 0, w: 22, h: 300 }, { x: 680, y: 150, w: 22, h: 300 }];
+        gameState.exit = { x: 775, y: 375 };
+      } else if (m === 'runner') {
+        gameState.ry = 348; gameState.vy = 0; gameState.grounded = true; gameState.obs = []; gameState.dist = 0; gameState.goal = 700;
+      } else if (m === 'simon') {
+        gameState.pads = [
+          { x: 210, y: 95, w: 200, h: 120, color: '#ef4444' },
+          { x: 450, y: 95, w: 200, h: 120, color: '#3b82f6' },
+          { x: 210, y: 235, w: 200, h: 120, color: '#22c55e' },
+          { x: 450, y: 235, w: 200, h: 120, color: '#eab308' }
+        ];
+        gameState.seq = [0, 1, 2, 3].sort(() => Math.random() - 0.5).slice(0, 3);
+        gameState.userSeq = []; gameState.flashPad = -1; gameState.showStep = 0;
+      } else if (m === 'tictactoe') {
+        gameState.board = Array(9).fill(''); gameState.turn = 'X';
+      } else if (m === 'catcher') {
+        gameState.px = 430; gameState.items = [];
+      } else if (m === 'dodger') {
+        gameState.px = 430; gameState.py = 360; gameState.lasers = [];
+      } else if (m === 'gemhunt') {
+        gameState.px = 100; gameState.py = 225;
+        gameState.gems = Array.from({ length: 6 }, () => ({ x: 180 + Math.random() * 580, y: 70 + Math.random() * 310, got: false }));
+      } else if (m === 'balloons') {
+        gameState.balloons = Array.from({ length: 5 }, (_, i) => ({ x: 140 + i * 145, y: 380 + Math.random() * 60, vy: (1.6 + Math.random()) * gameState.difficulty, color: ['#ec4899', '#38bdf8', '#a855f7', '#22c55e', '#facc15'][i] }));
+      } else if (m === 'coinjump') {
+        gameState.px = 430; gameState.py = 320;
+        gameState.coins = Array.from({ length: 7 }, () => ({ x: 100 + Math.random() * 660, y: 80 + Math.random() * 240, got: false }));
+      } else if (m === 'orbit') {
+        gameState.ang = 0; gameState.targetAng = 1.5;
+      }
+    }
+
+    function onGoalReached(resetFn) {
+      AudioSystem.playEffect('correct');
+      gameState.score += 120;
+      openQuestionGateModal('goal', () => {
+        if (typeof resetFn === 'function') resetFn();
+        buildMechanicLayout(gameState.mechanic);
+      });
+    }
+
+    function triggerAction(k) {
+      const m = gameState.mechanic;
+      if (m === 'platformer' && (k === ' ' || k === 'arrowup') && gameState.grounded) { gameState.mvy = -12; gameState.grounded = false; }
+      if (m === 'runner' && (k === ' ' || k === 'arrowup') && gameState.grounded) { gameState.vy = -11.5; gameState.grounded = false; }
+      if (m === 'spaceshooter' && k === ' ') { gameState.shots.push({ x: gameState.rx + 25, y: gameState.ry }); }
+      if (m === 'orbit' && k === ' ') {
+        const diff = Math.abs(Math.sin(gameState.ang - gameState.targetAng));
+        if (diff < 0.35) { gameState.score += 100; gameState.targetAng = Math.random() * Math.PI * 2; AudioSystem.playEffect('correct'); if (gameState.score >= 300) onGoalReached(); }
+        else { gameState.lives--; AudioSystem.playEffect('hit'); if (gameState.lives <= 0) endGame(false, 'Fallaste la órbita.'); }
+      }
+    }
+
+    function handleCanvasClick(x, y) {
+      const m = gameState.mechanic;
+      if (m === 'memory') {
+        const c = gameState.cards.find(cd => !cd.open && !cd.matched && x >= cd.x && x <= cd.x + cd.w && y >= cd.y && y <= cd.y + cd.h);
+        if (!c || gameState.sel.length >= 2) return;
+        c.open = true; gameState.sel.push(c);
+        if (gameState.sel.length === 2) {
+          const [a, b] = gameState.sel;
+          if (a.sym === b.sym) {
+            a.matched = b.matched = true; gameState.score += 100; gameState.sel = []; AudioSystem.playEffect('correct');
+            if (gameState.cards.every(cd => cd.matched)) onGoalReached();
+          } else {
+            setTimeout(() => { a.open = b.open = false; gameState.sel = []; }, 450);
+          }
+        }
+      } else if (m === 'shooter') {
+        gameState.targets.forEach(t => {
+          if (!t.hit && Math.hypot(x - t.x, y - t.y) < t.r + 6) {
+            t.hit = true; gameState.score += 90; AudioSystem.playEffect('correct');
+          }
+        });
+        if (gameState.targets.every(t => t.hit)) onGoalReached();
+      } else if (m === 'whack') {
+        const h = gameState.holes[gameState.activeIdx];
+        if (Math.hypot(x - h.x, y - h.y) < 42) {
+          gameState.score += 80; AudioSystem.playEffect('correct');
+          h.active = false; gameState.activeIdx = Math.floor(Math.random() * 6); gameState.holes[gameState.activeIdx].active = true;
+          if (gameState.score >= 320 && gameState.score % 320 === 0) onGoalReached();
+        }
+      } else if (m === 'tictactoe') {
+        const col = Math.floor((x - 280) / 100), row = Math.floor((y - 75) / 100);
+        if (col >= 0 && col < 3 && row >= 0 && row < 3) {
+          const idx = row * 3 + col;
+          if (!gameState.board[idx]) {
+            gameState.board[idx] = 'X';
+            const empty = gameState.board.map((v, i) => v === '' ? i : -1).filter(i => i >= 0);
+            if (empty.length > 0) gameState.board[empty[Math.floor(Math.random() * empty.length)]] = 'O';
+            gameState.score += 50;
+            if (empty.length <= 2) onGoalReached();
+          }
+        }
+      } else if (m === 'balloons') {
+        gameState.balloons.forEach(b => {
+          if (Math.hypot(x - b.x, y - b.y) < 32) {
+            b.y = 430; b.x = 120 + Math.random() * 620; gameState.score += 60; AudioSystem.playEffect('correct');
+            if (gameState.score % 300 === 0) onGoalReached();
+          }
+        });
+      } else if (m === 'simon') {
+        const idx = gameState.pads.findIndex(p => x >= p.x && x <= p.x + p.w && y >= p.y && y <= p.y + p.h);
+        if (idx >= 0) {
+          gameState.userSeq.push(idx);
+          const pos = gameState.userSeq.length - 1;
+          if (gameState.userSeq[pos] !== gameState.seq[pos]) {
+            gameState.lives--; gameState.userSeq = []; AudioSystem.playEffect('hit');
+            if (gameState.lives <= 0) endGame(false, 'Fallaste la secuencia.');
+          } else if (gameState.userSeq.length === gameState.seq.length) {
+            onGoalReached();
+          }
+        }
+      }
+    }
+
+    function loop() {
+      if (!activeGame) return;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      if (!ended && !questionPaused) {
+        gameState.tick++;
+        if (performance.now() >= nextQuestionAtMs) { scheduleNextQuestionTimer(); openQuestionGateModal('timed'); }
+        renderMechanic(gameState.mechanic);
+      } else {
+        ctx.fillStyle = '#070815'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+      }
+      const left = Math.max(0, Math.ceil((nextQuestionAtMs - performance.now()) / 1000));
+      document.getElementById('hud-readout').textContent = `Nivel ${gameState.level} • Puntos: ${gameState.score} • Reto en ${left}s | ${'❤️'.repeat(Math.max(0, gameState.lives))}`;
+      rafId = requestAnimationFrame(loop);
+    }
+
+    function renderMechanic(m) {
+      ctx.fillStyle = '#070917'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+      if (m === 'platformer') {
+        if (keys['arrowleft'] || keys['a']) gameState.mvx = -4.5; else if (keys['arrowright'] || keys['d']) gameState.mvx = 4.5; else gameState.mvx *= 0.78;
+        gameState.mx = Math.max(20, Math.min(840, gameState.mx + gameState.mvx));
+        gameState.mvy += 0.52; gameState.my += gameState.mvy; gameState.grounded = false;
+        gameState.platforms.forEach(p => {
+          if (gameState.mx > p.x - 10 && gameState.mx < p.x + p.w + 10 && gameState.mvy >= 0 && gameState.my >= p.y && gameState.my - gameState.mvy <= p.y + 12) {
+            gameState.my = p.y; gameState.mvy = 0; gameState.grounded = true;
+          }
+          ctx.fillStyle = '#7c3aed'; ctx.fillRect(p.x, p.y, p.w, p.h);
+          ctx.fillStyle = '#38bdf8'; ctx.fillRect(p.x, p.y, p.w, 4);
+        });
+        gameState.enemies.forEach(e => {
+          e.x += e.vx; if (e.x < e.minX || e.x > e.maxX) e.vx *= -1;
+          ctx.font = '28px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('👾', e.x, e.y);
+          if (Math.hypot(gameState.mx - e.x, gameState.my - e.y) < 26) { gameState.lives--; gameState.mx = 60; gameState.my = 340; AudioSystem.playEffect('hit'); if (gameState.lives <= 0) endGame(false, 'Un enemigo te atrapó.'); }
+        });
+        ctx.font = '32px sans-serif'; ctx.fillText('🚩', gameState.flag.x, gameState.flag.y); ctx.fillText('🦸', gameState.mx, gameState.my - 4);
+        if (Math.hypot(gameState.mx - gameState.flag.x, gameState.my - gameState.flag.y) < 38) onGoalReached();
+      } else if (m === 'spaceshooter') {
+        if (keys['arrowup']) gameState.ry -= 5; if (keys['arrowdown']) gameState.ry += 5;
+        gameState.ry = Math.max(30, Math.min(420, gameState.ry));
+        if (gameState.tick % 32 === 0) gameState.meteors.push({ x: 860, y: 40 + Math.random() * 370 });
+        gameState.shots.forEach((s, i) => { s.x += 10; ctx.fillStyle = '#38bdf8'; ctx.fillRect(s.x, s.y - 3, 18, 6); if (s.x > 860) gameState.shots.splice(i, 1); });
+        gameState.meteors.forEach((mt, i) => {
+          mt.x -= 4 * gameState.difficulty; ctx.font = '28px sans-serif'; ctx.fillText('☄️', mt.x, mt.y);
+          gameState.shots.forEach((s, j) => {
+            if (Math.hypot(s.x - mt.x, s.y - mt.y) < 26) { gameState.shots.splice(j, 1); gameState.meteors.splice(i, 1); gameState.score += 50; if (gameState.score % 250 === 0) onGoalReached(); }
+          });
+          if (Math.hypot(gameState.rx - mt.x, gameState.ry - mt.y) < 28) { gameState.meteors.splice(i, 1); gameState.lives--; if (gameState.lives <= 0) endGame(false, 'Un meteorito impactó tu nave.'); }
+        });
+        ctx.font = '32px sans-serif'; ctx.fillText('🚀', gameState.rx, gameState.ry);
+      } else if (m === 'breakout') {
+        gameState.px = pointer.x;
+        gameState.bx += gameState.bvx; gameState.by += gameState.bvy;
+        if (gameState.bx < 15 || gameState.bx > 845) gameState.bvx *= -1;
+        if (gameState.by < 15) gameState.bvy *= -1;
+        if (gameState.by > 390 && Math.abs(gameState.bx - gameState.px) < 60) gameState.bvy = -Math.abs(gameState.bvy);
+        if (gameState.by > 445) { gameState.lives--; gameState.bx = 430; gameState.by = 280; if (gameState.lives <= 0) endGame(false, 'Se perdió la pelota.'); }
+        gameState.bricks.forEach(b => {
+          if (b.hit) return;
+          ctx.fillStyle = '#38bdf8'; ctx.fillRect(b.x, b.y, b.w, b.h);
+          if (gameState.bx > b.x && gameState.bx < b.x + b.w && gameState.by > b.y && gameState.by < b.y + b.h) {
+            b.hit = true; gameState.bvy *= -1; gameState.score += 40;
+          }
+        });
+        if (gameState.bricks.every(b => b.hit)) onGoalReached();
+        ctx.fillStyle = '#a855f7'; ctx.fillRect(gameState.px - 55, 405, 110, 14);
+        ctx.fillStyle = '#facc15'; ctx.beginPath(); ctx.arc(gameState.bx, gameState.by, 10, 0, Math.PI * 2); ctx.fill();
+      } else if (m === 'memory') {
+        gameState.cards.forEach(c => {
+          ctx.fillStyle = c.matched ? '#059669' : c.open ? '#7c3aed' : '#1e1b4b';
+          ctx.fillRect(c.x, c.y, c.w, c.h);
+          ctx.strokeStyle = '#38bdf8'; ctx.strokeRect(c.x, c.y, c.w, c.h);
+          ctx.font = '32px sans-serif'; ctx.textAlign = 'center';
+          ctx.fillText(c.open || c.matched ? c.sym : '❓', c.x + c.w / 2, c.y + 52);
+        });
+      } else if (m === 'carrace') {
+        if (keys['arrowleft']) gameState.cx -= 6; if (keys['arrowright']) gameState.cx += 6;
+        gameState.cx = Math.max(200, Math.min(660, gameState.cx));
+        gameState.dist += 4 * gameState.difficulty;
+        ctx.fillStyle = '#1e293b'; ctx.fillRect(180, 0, 500, 450);
+        if (gameState.tick % 40 === 0) gameState.obs.push({ x: 210 + Math.random() * 440, y: -20 });
+        gameState.obs.forEach((o, i) => {
+          o.y += 5 * gameState.difficulty; ctx.font = '30px sans-serif'; ctx.fillText('🚧', o.x, o.y);
+          if (Math.hypot(o.x - gameState.cx, o.y - 360) < 30) { gameState.obs.splice(i, 1); gameState.lives--; if (gameState.lives <= 0) endGame(false, 'Chocaste en la pista.'); }
+        });
+        ctx.font = '36px sans-serif'; ctx.fillText('🏎️', gameState.cx, 360);
+        if (gameState.dist >= gameState.goal) onGoalReached();
+      } else if (m === 'snake') {
+        if (keys['arrowup'] && gameState.dy !== 1) { gameState.dx = 0; gameState.dy = -1; }
+        if (keys['arrowdown'] && gameState.dy !== -1) { gameState.dx = 0; gameState.dy = 1; }
+        if (keys['arrowleft'] && gameState.dx !== 1) { gameState.dx = -1; gameState.dy = 0; }
+        if (keys['arrowright'] && gameState.dx !== -1) { gameState.dx = 1; gameState.dy = 0; }
+        if (gameState.tick % Math.max(4, Math.floor(8 / gameState.difficulty)) === 0) {
+          const head = { x: gameState.seg[0].x + gameState.dx * 20, y: gameState.seg[0].y + gameState.dy * 20 };
+          head.x = (head.x + 860) % 860; head.y = (head.y + 450) % 450;
+          gameState.seg.unshift(head);
+          if (Math.hypot(head.x - gameState.food.x, head.y - gameState.food.y) < 24) {
+            gameState.score += 60; gameState.food = { x: 60 + Math.random() * 740, y: 60 + Math.random() * 330 };
+            if (gameState.score % 240 === 0) onGoalReached();
+          } else gameState.seg.pop();
+        }
+        ctx.fillStyle = '#38bdf8'; gameState.seg.forEach(s => ctx.fillRect(s.x - 9, s.y - 9, 18, 18));
+        ctx.font = '24px sans-serif'; ctx.fillText('⭐', gameState.food.x, gameState.food.y + 8);
+      } else if (m === 'shooter') {
+        gameState.targets.forEach(t => {
+          if (t.hit) return;
+          t.x += t.vx; if (t.x < 40 || t.x > 820) t.vx *= -1;
+          ctx.fillStyle = '#ef4444'; ctx.beginPath(); ctx.arc(t.x, t.y, t.r, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(t.x, t.y, t.r * 0.55, 0, Math.PI * 2); ctx.fill();
+        });
+      } else if (m === 'whack') {
+        gameState.holes.forEach(h => {
+          ctx.fillStyle = h.active ? '#22c55e' : '#334155';
+          ctx.beginPath(); ctx.arc(h.x, h.y, 40, 0, Math.PI * 2); ctx.fill();
+          if (h.active) { ctx.font = '30px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('⚡', h.x, h.y + 10); }
+        });
+      } else if (m === 'maze') {
+        const s = 4;
+        if (keys['arrowleft']) gameState.px -= s; if (keys['arrowright']) gameState.px += s;
+        if (keys['arrowup']) gameState.py -= s; if (keys['arrowdown']) gameState.py += s;
+        gameState.walls.forEach(w => {
+          ctx.fillStyle = '#7c3aed'; ctx.fillRect(w.x, w.y, w.w, w.h);
+          if (gameState.px > w.x - 10 && gameState.px < w.x + w.w + 10 && gameState.py > w.y - 10 && gameState.py < w.y + w.h + 10) {
+            gameState.px = 70; gameState.py = 70; AudioSystem.playEffect('hit');
+          }
+        });
+        ctx.font = '32px sans-serif'; ctx.fillText('🌀', gameState.exit.x, gameState.exit.y); ctx.fillText('🟢', gameState.px, gameState.py);
+        if (Math.hypot(gameState.px - gameState.exit.x, gameState.py - gameState.exit.y) < 34) onGoalReached();
+      } else if (m === 'runner') {
+        ctx.fillStyle = '#1e293b'; ctx.fillRect(0, 370, 860, 80);
+        if (!gameState.grounded) { gameState.vy += 0.55; gameState.ry += gameState.vy; if (gameState.ry >= 348) { gameState.ry = 348; gameState.grounded = true; } }
+        gameState.dist += 5 * gameState.difficulty;
+        if (gameState.tick % 52 === 0) gameState.obs.push({ x: 880, y: 348 });
+        gameState.obs.forEach((o, i) => {
+          o.x -= 5.5 * gameState.difficulty; ctx.font = '28px sans-serif'; ctx.fillText('🌵', o.x, o.y);
+          if (Math.hypot(o.x - 130, o.y - gameState.ry) < 26) { gameState.obs.splice(i, 1); gameState.lives--; if (gameState.lives <= 0) endGame(false, 'Chocaste con un cactus.'); }
+        });
+        ctx.font = '34px sans-serif'; ctx.fillText('🏃', 130, gameState.ry);
+        if (gameState.dist >= gameState.goal) onGoalReached();
+      } else if (m === 'simon') {
+        gameState.pads.forEach((p, i) => {
+          ctx.fillStyle = p.color; ctx.globalAlpha = gameState.seq[gameState.userSeq.length] === i ? 1 : 0.65;
+          ctx.fillRect(p.x, p.y, p.w, p.h); ctx.globalAlpha = 1;
+        });
+      } else if (m === 'tictactoe') {
+        ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 4;
+        for (let i = 1; i <= 2; i++) {
+          ctx.beginPath(); ctx.moveTo(280 + i * 100, 75); ctx.lineTo(280 + i * 100, 375); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(280, 75 + i * 100); ctx.lineTo(580, 75 + i * 100); ctx.stroke();
+        }
+        gameState.board.forEach((v, i) => {
+          if (!v) return;
+          ctx.font = '48px sans-serif'; ctx.fillStyle = v === 'X' ? '#38bdf8' : '#a855f7'; ctx.textAlign = 'center';
+          ctx.fillText(v, 330 + (i % 3) * 100, 140 + Math.floor(i / 3) * 100);
+        });
+      } else if (m === 'catcher') {
+        gameState.px = pointer.x;
+        if (gameState.tick % 30 === 0) gameState.items.push({ x: 50 + Math.random() * 760, y: 0, bad: Math.random() < 0.25 });
+        gameState.items.forEach((it, i) => {
+          it.y += 4.5 * gameState.difficulty; ctx.font = '26px sans-serif'; ctx.fillText(it.bad ? '💣' : '⭐', it.x, it.y);
+          if (Math.hypot(it.x - gameState.px, it.y - 385) < 36) {
+            gameState.items.splice(i, 1);
+            if (it.bad) { gameState.lives--; if (gameState.lives <= 0) endGame(false, 'Atrapaste una bomba.'); }
+            else { gameState.score += 50; if (gameState.score % 250 === 0) onGoalReached(); }
+          }
+        });
+        ctx.fillStyle = '#38bdf8'; ctx.fillRect(gameState.px - 45, 385, 90, 16);
+      } else if (m === 'dodger') {
+        if (keys['arrowleft']) gameState.px -= 5; if (keys['arrowright']) gameState.px += 5;
+        if (keys['arrowup']) gameState.py -= 5; if (keys['arrowdown']) gameState.py += 5;
+        if (gameState.tick % 28 === 0) gameState.lasers.push({ x: 40 + Math.random() * 780, y: 0 });
+        gameState.lasers.forEach((l, i) => {
+          l.y += 5 * gameState.difficulty; ctx.fillStyle = '#f43f5e'; ctx.fillRect(l.x, l.y, 12, 34);
+          if (Math.hypot(l.x - gameState.px, l.y - gameState.py) < 26) { gameState.lasers.splice(i, 1); gameState.lives--; if (gameState.lives <= 0) endGame(false, 'Te alcanzó un láser.'); }
+        });
+        ctx.font = '30px sans-serif'; ctx.fillText('🛡️', gameState.px, gameState.py);
+        if (gameState.tick > 350) onGoalReached();
+      } else if (m === 'gemhunt') {
+        if (keys['arrowleft']) gameState.px -= 5; if (keys['arrowright']) gameState.px += 5;
+        if (keys['arrowup']) gameState.py -= 5; if (keys['arrowdown']) gameState.py += 5;
+        gameState.gems.forEach(g => {
+          if (g.got) return;
+          ctx.font = '26px sans-serif'; ctx.fillText('💎', g.x, g.y);
+          if (Math.hypot(g.x - gameState.px, g.y - gameState.py) < 28) { g.got = true; gameState.score += 60; }
+        });
+        if (gameState.gems.every(g => g.got)) onGoalReached();
+        ctx.font = '30px sans-serif'; ctx.fillText('🤠', gameState.px, gameState.py);
+      } else if (m === 'balloons') {
+        gameState.balloons.forEach(b => {
+          b.y -= b.vy; if (b.y < -20) b.y = 450;
+          ctx.fillStyle = b.color; ctx.beginPath(); ctx.arc(b.x, b.y, 26, 0, Math.PI * 2); ctx.fill();
+        });
+      } else if (m === 'coinjump') {
+        if (keys['arrowleft']) gameState.px -= 5; if (keys['arrowright']) gameState.px += 5;
+        if (keys['arrowup']) gameState.py -= 5; if (keys['arrowdown']) gameState.py += 5;
+        gameState.coins.forEach(c => {
+          if (c.got) return;
+          ctx.font = '26px sans-serif'; ctx.fillText('🪙', c.x, c.y);
+          if (Math.hypot(c.x - gameState.px, c.y - gameState.py) < 28) { c.got = true; gameState.score += 50; }
+        });
+        if (gameState.coins.every(c => c.got)) onGoalReached();
+        ctx.font = '30px sans-serif'; ctx.fillText('🦊', gameState.px, gameState.py);
+      } else if (m === 'orbit') {
+        gameState.ang += 0.05 * gameState.difficulty;
+        const cx = 430, cy = 225, r = 135;
+        ctx.strokeStyle = '#334155'; ctx.lineWidth = 10; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 12; ctx.beginPath(); ctx.arc(cx, cy, r, gameState.targetAng - 0.3, gameState.targetAng + 0.3); ctx.stroke();
+        const bx = cx + Math.cos(gameState.ang) * r, by = cy + Math.sin(gameState.ang) * r;
+        ctx.fillStyle = '#facc15'; ctx.beginPath(); ctx.arc(bx, by, 16, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+
+    buildAmbientParticles();
+    renderGamesGrid();
+  </script>
+</body>
+</html>
