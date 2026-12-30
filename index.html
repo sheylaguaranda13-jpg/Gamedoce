@@ -1,0 +1,1510 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>Arcade Numérico Neón - Edición Viva</title>
+<style>
+  :root {
+    --bg-deep: #09071a;
+    --card-bg: rgba(20, 18, 45, 0.72);
+    --card-border: rgba(120, 140, 255, 0.25);
+    --text-main: #f8fafc;
+    --text-muted: #94a3b8;
+    --accent-cyan: #00f0ff;
+    --accent-pink: #ff2e93;
+    --accent-purple: #a855f7;
+    --accent-green: #10b981;
+    --accent-amber: #f59e0b;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  body {
+    background: var(--bg-deep);
+    color: var(--text-main);
+    min-height: 100vh;
+    overflow-x: hidden;
+    position: relative;
+  }
+
+  /* Fondo animado vibrante (Canvas + Orbes Aurora) */
+  #bgCanvas {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 0;
+    pointer-events: none;
+  }
+
+  .aurora-orb {
+    position: fixed;
+    border-radius: 50%;
+    filter: blur(85px);
+    opacity: 0.45;
+    z-index: 0;
+    pointer-events: none;
+    animation: floatOrb 18s ease-in-out infinite alternate;
+  }
+  .orb-1 {
+    width: 45vw; height: 45vw;
+    background: radial-gradient(circle, #7c3aed, transparent 70%);
+    top: -15%; left: -10%;
+    animation-duration: 20s;
+  }
+  .orb-2 {
+    width: 40vw; height: 40vw;
+    background: radial-gradient(circle, #06b6d4, transparent 70%);
+    bottom: -15%; right: -5%;
+    animation-duration: 24s;
+    animation-delay: -5s;
+  }
+  .orb-3 {
+    width: 35vw; height: 35vw;
+    background: radial-gradient(circle, #ec4899, transparent 70%);
+    top: 35%; left: 30%;
+    animation-duration: 16s;
+    animation-delay: -8s;
+    opacity: 0.3;
+  }
+
+  @keyframes floatOrb {
+    0% { transform: translate(0, 0) scale(1); }
+    50% { transform: translate(6vw, 4vh) scale(1.15); }
+    100% { transform: translate(-4vw, 8vh) scale(0.95); }
+  }
+
+  .container {
+    position: relative;
+    z-index: 2;
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 36px 20px 60px;
+  }
+
+  header {
+    text-align: center;
+    margin-bottom: 36px;
+  }
+
+  header h1 {
+    font-size: clamp(2rem, 4vw, 3rem);
+    font-weight: 800;
+    background: linear-gradient(90deg, #00f0ff, #a855f7, #ff2e93, #00f0ff);
+    background-size: 200% auto;
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    animation: gradientFlow 5s linear infinite;
+    text-shadow: 0 0 30px rgba(168, 85, 247, 0.35);
+    margin-bottom: 10px;
+  }
+
+  @keyframes gradientFlow {
+    to { background-position: 200% center; }
+  }
+
+  header p {
+    color: #cbd5e1;
+    font-size: 1rem;
+    opacity: 0.9;
+  }
+
+  .stats-bar {
+    display: flex;
+    justify-content: center;
+    gap: 16px;
+    margin-top: 16px;
+    flex-wrap: wrap;
+  }
+
+  .stat-pill {
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    backdrop-filter: blur(10px);
+    padding: 8px 18px;
+    border-radius: 999px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  /* Grid de juegos */
+  .games-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+    gap: 22px;
+  }
+
+  .game-card {
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    border-radius: 20px;
+    padding: 22px;
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.3s, box-shadow 0.3s;
+    cursor: pointer;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+  }
+
+  .game-card::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle at top right, var(--card-glow, rgba(0,240,255,0.22)), transparent 60%);
+    opacity: 0.6;
+    transition: opacity 0.3s;
+    pointer-events: none;
+  }
+
+  .game-card:hover {
+    transform: translateY(-7px) scale(1.015);
+    border-color: var(--card-accent, #00f0ff);
+    box-shadow: 0 15px 35px rgba(0, 0, 0, 0.5), 0 0 25px var(--card-glow, rgba(0,240,255,0.35));
+  }
+
+  .game-card:hover::before {
+    opacity: 1;
+  }
+
+  .card-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 16px;
+  }
+
+  .game-icon {
+    width: 54px;
+    height: 54px;
+    border-radius: 16px;
+    display: grid;
+    place-items: center;
+    font-size: 1.7rem;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    box-shadow: 0 0 18px var(--card-glow, rgba(0,240,255,0.25));
+    animation: iconPulse 3s ease-in-out infinite;
+  }
+
+  @keyframes iconPulse {
+    0%, 100% { transform: scale(1) rotate(0deg); }
+    50% { transform: scale(1.08) rotate(3deg); }
+  }
+
+  .badge {
+    font-size: 0.72rem;
+    font-weight: 700;
+    padding: 5px 12px;
+    border-radius: 999px;
+    letter-spacing: 0.3px;
+    text-transform: uppercase;
+  }
+  .badge.nuevo {
+    background: rgba(0, 240, 255, 0.15);
+    color: #38bdf8;
+    border: 1px solid rgba(56, 189, 248, 0.35);
+  }
+  .badge.jugado {
+    background: rgba(16, 185, 129, 0.18);
+    color: #34d399;
+    border: 1px solid rgba(52, 211, 153, 0.4);
+  }
+
+  .game-title {
+    font-size: 1.28rem;
+    font-weight: 700;
+    margin-bottom: 6px;
+    color: #fff;
+  }
+
+  .game-desc {
+    font-size: 0.88rem;
+    color: #cbd5e1;
+    line-height: 1.45;
+    margin-bottom: 14px;
+    min-height: 40px;
+  }
+
+  .meta-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 18px;
+  }
+
+  .track-tag, .timer-tag {
+    font-size: 0.74rem;
+    padding: 4px 10px;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    color: #a5b4fc;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .timer-tag {
+    color: #fde047;
+    border-color: rgba(253, 224, 71, 0.3);
+    background: rgba(253, 224, 71, 0.08);
+  }
+
+  .card-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-top: 14px;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    color: var(--card-accent, #38bdf8);
+    font-weight: 700;
+    font-size: 0.92rem;
+  }
+
+  .play-arrow {
+    transition: transform 0.25s;
+  }
+  .game-card:hover .play-arrow {
+    transform: translateX(6px);
+  }
+
+  /* Modal de Juego */
+  .modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(4, 3, 12, 0.86);
+    backdrop-filter: blur(12px);
+    z-index: 100;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+  }
+  .modal-overlay.active {
+    display: flex;
+    animation: fadeIn 0.25s ease;
+  }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: scale(0.96); }
+    to { opacity: 1; transform: scale(1); }
+  }
+
+  .game-modal {
+    width: 100%;
+    max-width: 780px;
+    background: rgba(15, 13, 35, 0.95);
+    border: 1px solid rgba(0, 240, 255, 0.35);
+    border-radius: 22px;
+    box-shadow: 0 25px 60px rgba(0, 0, 0, 0.7), 0 0 40px rgba(0, 240, 255, 0.15);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+  }
+
+  .modal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 14px 20px;
+    background: rgba(255, 255, 255, 0.04);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  }
+
+  .modal-title-group {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .modal-title-group h2 {
+    font-size: 1.2rem;
+    color: #fff;
+  }
+
+  .hud {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 0.88rem;
+    font-weight: 700;
+  }
+  .hud-pill {
+    background: rgba(255, 255, 255, 0.08);
+    padding: 5px 12px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+  }
+  .hud-timer {
+    color: #fde047;
+    border-color: rgba(253, 224, 71, 0.4);
+  }
+
+  .close-btn {
+    background: rgba(239, 68, 68, 0.18);
+    color: #f87171;
+    border: 1px solid rgba(239, 68, 68, 0.35);
+    border-radius: 10px;
+    padding: 6px 12px;
+    cursor: pointer;
+    font-weight: 700;
+    transition: all 0.2s;
+  }
+  .close-btn:hover {
+    background: rgba(239, 68, 68, 0.35);
+    color: #fff;
+  }
+
+  .game-stage {
+    position: relative;
+    width: 100%;
+    height: 440px;
+    background: #070514;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+
+  #gameCanvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+    touch-action: none;
+  }
+
+  /* Contenedores DOM para juegos de tablero (Memoria / Reflejo) */
+  #domGameArea {
+    position: absolute;
+    inset: 0;
+    display: none;
+    padding: 20px;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+  }
+  #domGameArea.active {
+    display: flex;
+  }
+
+  .memory-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+    width: 100%;
+    max-width: 440px;
+  }
+  .mem-card {
+    aspect-ratio: 1;
+    border-radius: 14px;
+    background: linear-gradient(135deg, #1e1b4b, #312e81);
+    border: 2px solid rgba(165, 180, 252, 0.3);
+    display: grid;
+    place-items: center;
+    font-size: 2rem;
+    cursor: pointer;
+    transition: transform 0.25s, background 0.25s, border-color 0.25s;
+  }
+  .mem-card.flipped, .mem-card.matched {
+    background: linear-gradient(135deg, #4f46e5, #ec4899);
+    border-color: #fff;
+    transform: scale(1.04);
+  }
+  .mem-card.matched {
+    opacity: 0.7;
+    box-shadow: 0 0 18px #10b981;
+    border-color: #34d399;
+  }
+
+  .reflex-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 14px;
+    width: 100%;
+    max-width: 380px;
+  }
+  .reflex-cell {
+    aspect-ratio: 1;
+    border-radius: 16px;
+    background: rgba(255, 255, 255, 0.06);
+    border: 2px solid rgba(255, 255, 255, 0.12);
+    display: grid;
+    place-items: center;
+    font-size: 1.8rem;
+    font-weight: 800;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .reflex-cell.lit {
+    background: linear-gradient(135deg, #f59e0b, #ef4444);
+    border-color: #fef08a;
+    box-shadow: 0 0 28px rgba(245, 158, 11, 0.85);
+    transform: scale(1.07);
+    color: #fff;
+  }
+
+  /* Overlay de Pregunta */
+  .quiz-overlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(9, 7, 26, 0.92);
+    backdrop-filter: blur(8px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    z-index: 20;
+  }
+  .quiz-overlay.active {
+    display: flex;
+    animation: fadeIn 0.25s ease;
+  }
+
+  .quiz-box {
+    width: 100%;
+    max-width: 440px;
+    background: linear-gradient(160deg, #1e1b4b, #0f172a);
+    border: 2px solid #00f0ff;
+    border-radius: 20px;
+    padding: 24px;
+    text-align: center;
+    box-shadow: 0 0 35px rgba(0, 240, 255, 0.35);
+  }
+  .quiz-badge {
+    display: inline-block;
+    font-size: 0.78rem;
+    font-weight: 800;
+    padding: 4px 12px;
+    border-radius: 999px;
+    background: rgba(253, 224, 71, 0.18);
+    color: #fde047;
+    margin-bottom: 10px;
+    text-transform: uppercase;
+  }
+  .quiz-question {
+    font-size: 1.5rem;
+    font-weight: 800;
+    margin-bottom: 18px;
+    color: #fff;
+  }
+  .quiz-options {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .quiz-btn {
+    padding: 12px;
+    border-radius: 12px;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    background: rgba(255, 255, 255, 0.08);
+    color: #fff;
+    font-size: 1.1rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .quiz-btn:hover {
+    background: rgba(0, 240, 255, 0.25);
+    border-color: #00f0ff;
+    transform: translateY(-2px);
+  }
+  .quiz-btn.correct {
+    background: #10b981;
+    border-color: #6ee7b7;
+  }
+  .quiz-btn.wrong {
+    background: #ef4444;
+    border-color: #fca5a5;
+  }
+
+  .modal-footer {
+    padding: 12px 20px;
+    background: rgba(255, 255, 255, 0.03);
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    font-size: 0.85rem;
+    color: #94a3b8;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .sound-toggle {
+    background: rgba(168, 85, 247, 0.2);
+    color: #e9d5ff;
+    border: 1px solid rgba(168, 85, 247, 0.4);
+    border-radius: 8px;
+    padding: 4px 10px;
+    cursor: pointer;
+    font-size: 0.8rem;
+  }
+</style>
+</head>
+<body>
+
+<div class="aurora-orb orb-1"></div>
+<div class="aurora-orb orb-2"></div>
+<div class="aurora-orb orb-3"></div>
+<canvas id="bgCanvas"></canvas>
+
+<div class="container">
+  <header>
+    <h1>⚡ Arcade Numérico Neón</h1>
+    <p>9 minijuegos llenos de vida, animación neón y preguntas cada 20 segundos (¡o al llegar a la meta!)</p>
+    <div class="stats-bar">
+      <div class="stat-pill">🏆 Puntos totales: <span id="globalScore">0</span></div>
+      <div class="stat-pill">✅ Preguntas acertadas: <span id="globalQuiz">0</span></div>
+      <div class="stat-pill">🎮 Jugados: <span id="globalPlayed">1</span>/9</div>
+    </div>
+  </header>
+
+  <div class="games-grid" id="gamesGrid"></div>
+</div>
+
+<!-- Modal del Juego -->
+<div class="modal-overlay" id="gameModal">
+  <div class="game-modal">
+    <div class="modal-header">
+      <div class="modal-title-group">
+        <span id="modalIcon" style="font-size:1.5rem"></span>
+        <h2 id="modalTitle">Juego</h2>
+      </div>
+      <div class="hud">
+        <div class="hud-pill">⭐ <span id="hudScore">0</span></div>
+        <div class="hud-pill hud-timer" id="hudTimerPill">⏱️ Pregunta en: <span id="hudTimer">20</span>s</div>
+        <button class="close-btn" id="closeModalBtn">Salir</button>
+      </div>
+    </div>
+
+    <div class="game-stage">
+      <canvas id="gameCanvas" width="760" height="440"></canvas>
+      <div id="domGameArea"></div>
+
+      <!-- Overlay de Pregunta -->
+      <div class="quiz-overlay" id="quizOverlay">
+        <div class="quiz-box">
+          <div class="quiz-badge" id="quizReason">⏱️ ¡Tiempo de pregunta (20s)!</div>
+          <div class="quiz-question" id="quizQuestion">¿Cuánto es 7 + 8?</div>
+          <div class="quiz-options" id="quizOptions"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal-footer">
+      <span id="modalControls">Controles: flechas o toque</span>
+      <button class="sound-toggle" id="soundToggle">🔊 Efectos: ON</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ================= AUDIO SINTÉTICO LIGERO =================
+let soundEnabled = true;
+const AudioCtx = window.AudioContext || window.webkitAudioContext;
+let audioCtx = null;
+
+function playTone(freq, type = 'sine', duration = 0.12, gainVal = 0.08) {
+  if (!soundEnabled) return;
+  if (!audioCtx) audioCtx = new AudioCtx();
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+  gain.gain.setValueAtTime(gainVal, audioCtx.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+  osc.connect(gain);
+  gain.connect(audioCtx.destination);
+  osc.start();
+  osc.stop(audioCtx.currentTime + duration);
+}
+
+document.getElementById('soundToggle').onclick = () => {
+  soundEnabled = !soundEnabled;
+  document.getElementById('soundToggle').textContent = soundEnabled ? '🔊 Efectos: ON' : '🔇 Efectos: OFF';
+};
+
+// ================= FONDO ANIMADO VIBRANTE =================
+const bgCanvas = document.getElementById('bgCanvas');
+const bgCtx = bgCanvas.getContext('2d');
+let bgW = bgCanvas.width = window.innerWidth;
+let bgH = bgCanvas.height = window.innerHeight;
+window.addEventListener('resize', () => {
+  bgW = bgCanvas.width = window.innerWidth;
+  bgH = bgCanvas.height = window.innerHeight;
+});
+
+const bgParticles = Array.from({ length: 85 }, () => ({
+  x: Math.random() * bgW,
+  y: Math.random() * bgH,
+  vx: (Math.random() - 0.5) * 0.9,
+  vy: (Math.random() - 0.5) * 0.9 - 0.2,
+  r: Math.random() * 2.5 + 1,
+  color: ['#00f0ff', '#a855f7', '#ff2e93', '#38bdf8', '#fde047'][Math.floor(Math.random() * 5)],
+  alpha: Math.random() * 0.7 + 0.3
+}));
+
+let bgTime = 0;
+function animateBackground() {
+  bgTime += 0.01;
+  bgCtx.clearRect(0, 0, bgW, bgH);
+
+  // Cuadrícula neón sutil en movimiento
+  bgCtx.strokeStyle = 'rgba(99, 102, 241, 0.09)';
+  bgCtx.lineWidth = 1;
+  const gridSize = 60;
+  const offsetY = (bgTime * 40) % gridSize;
+  for (let x = 0; x < bgW; x += gridSize) {
+    bgCtx.beginPath();
+    bgCtx.moveTo(x, 0);
+    bgCtx.lineTo(x, bgH);
+    bgCtx.stroke();
+  }
+  for (let y = offsetY; y < bgH; y += gridSize) {
+    bgCtx.beginPath();
+    bgCtx.moveTo(0, y);
+    bgCtx.lineTo(bgW, y);
+    bgCtx.stroke();
+  }
+
+  // Partículas y conexiones brillantes
+  for (let i = 0; i < bgParticles.length; i++) {
+    const p = bgParticles[i];
+    p.x += p.vx;
+    p.y += p.vy;
+    if (p.x < 0) p.x = bgW;
+    if (p.x > bgW) p.x = 0;
+    if (p.y < 0) p.y = bgH;
+    if (p.y > bgH) p.y = 0;
+
+    bgCtx.save();
+    bgCtx.globalAlpha = p.alpha * (0.7 + 0.3 * Math.sin(bgTime * 3 + i));
+    bgCtx.fillStyle = p.color;
+    bgCtx.shadowBlur = 12;
+    bgCtx.shadowColor = p.color;
+    bgCtx.beginPath();
+    bgCtx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+    bgCtx.fill();
+    bgCtx.restore();
+
+    for (let j = i + 1; j < bgParticles.length; j++) {
+      const p2 = bgParticles[j];
+      const dx = p.x - p2.x;
+      const dy = p.y - p2.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist < 110) {
+        bgCtx.strokeStyle = `rgba(0, 240, 255, ${(1 - dist / 110) * 0.14})`;
+        bgCtx.beginPath();
+        bgCtx.moveTo(p.x, p.y);
+        bgCtx.lineTo(p2.x, p2.y);
+        bgCtx.stroke();
+      }
+    }
+  }
+  requestAnimationFrame(animateBackground);
+}
+animateBackground();
+
+// ================= DEFINICIÓN DE LOS 9 JUEGOS =================
+const GAMES = [
+  {
+    id: 'salto', title: 'Salto Numérico', icon: '🏃', badge: 'Jugado',
+    desc: 'Flechas ← → o dedos para moverte • Saltar a la meta y subir por nuevas rutas',
+    track: 'Ritmo Neón', accent: '#38bdf8', glow: 'rgba(56,189,248,0.35)',
+    controls: 'Flechas ← → / Espacio para saltar (o toca la pantalla)'
+  },
+  {
+    id: 'nave', title: 'Nave Estelar', icon: '🚀', badge: 'Nuevo',
+    desc: 'Arrastra con el dedo o usa ↑ ↓ • Dispara meteoritos y protege la galaxia',
+    track: 'Electro Turbo', accent: '#f472b6', glow: 'rgba(244,114,182,0.35)',
+    controls: 'Flechas ↑ ↓ o arrastra el ratón/dedo (disparo automático)'
+  },
+  {
+    id: 'rompe', title: 'Rompebloques Turbo', icon: '🧱', badge: 'Nuevo',
+    desc: 'Arrastra con dedo/ratón o usa ← → para mover la barra y destruir bloques',
+    track: 'Galaxia Pop', accent: '#fb923c', glow: 'rgba(251,146,60,0.35)',
+    controls: 'Flechas ← → o mueve el ratón/dedo sobre el área'
+  },
+  {
+    id: 'memoria', title: 'Memoria Relámpago', icon: '🧠', badge: 'Nuevo',
+    desc: 'Toca o haz clic en las cartas • Cada nivel suma más parejas y brillo',
+    track: 'Brisa Arcade', accent: '#c084fc', glow: 'rgba(192,132,252,0.35)',
+    controls: 'Haz clic o toca dos cartas para encontrar su pareja'
+  },
+  {
+    id: 'carrera', title: 'Carrera Extrema', icon: '🏎️', badge: 'Nuevo',
+    desc: 'Toca izq/der o arrastra el auto con el dedo para esquivar a toda velocidad',
+    track: 'Furia Retro', accent: '#ef4444', glow: 'rgba(239,68,68,0.35)',
+    controls: 'Flechas ← → o toca izquierda/derecha para esquivar'
+  },
+  {
+    id: 'serpiente', title: 'Serpiente Neón', icon: '🐍', badge: 'Nuevo',
+    desc: 'Flechas o desliza con el dedo para atrapar estrellas brillantes',
+    track: 'Pulso Campeón', accent: '#10b981', glow: 'rgba(16,185,129,0.35)',
+    controls: 'Flechas ↑ ↓ ← → para cambiar dirección'
+  },
+  {
+    id: 'tiro', title: 'Tiro al Blanco', icon: '🎯', badge: 'Nuevo',
+    desc: 'Toca o haz clic en los blancos en movimiento para sumar combos',
+    track: 'Synth Ventura', accent: '#f43f5e', glow: 'rgba(244,63,94,0.35)',
+    controls: 'Haz clic o toca directamente los blancos brillantes'
+  },
+  {
+    id: 'reflejo', title: 'Reflejo Numérico', icon: '⚡', badge: 'Nuevo',
+    desc: 'Toca los cuadros iluminados antes de que cambien de lugar',
+    track: 'Estrella Veloz', accent: '#fbbf24', glow: 'rgba(251,191,36,0.35)',
+    controls: 'Haz clic rápido en el cuadro que se ilumina'
+  },
+  {
+    id: 'laberinto', title: 'Laberinto Express', icon: '🧩', badge: 'Nuevo',
+    desc: 'Flechas o arrastra con el dedo • En el Nivel 2+ te persigue un cazador',
+    track: 'Pulso Turbo', accent: '#a3e635', glow: 'rgba(163,230,53,0.35)',
+    controls: 'Flechas ↑ ↓ ← → o toca la dirección para llegar a la meta'
+  }
+];
+
+let globalScore = 0;
+let globalQuiz = 0;
+const playedSet = new Set(['salto']);
+
+function renderCards() {
+  const grid = document.getElementById('gamesGrid');
+  grid.innerHTML = '';
+  GAMES.forEach(g => {
+    const isPlayed = playedSet.has(g.id);
+    const card = document.createElement('div');
+    card.className = 'game-card';
+    card.style.setProperty('--card-accent', g.accent);
+    card.style.setProperty('--card-glow', g.glow);
+    card.innerHTML = `
+      <div>
+        <div class="card-top">
+          <div class="game-icon">${g.icon}</div>
+          <span class="badge ${isPlayed ? 'jugado' : 'nuevo'}">${isPlayed ? 'Jugado' : 'Nuevo'}</span>
+        </div>
+        <div class="game-title">${g.title}</div>
+        <div class="game-desc">${g.desc}</div>
+        <div class="meta-row">
+          <span class="track-tag">🎵 Pista: ${g.track}</span>
+          <span class="timer-tag">⏱️ Pregunta c/20s + Meta</span>
+        </div>
+      </div>
+      <div class="card-footer">
+        <span>Jugar ahora</span>
+        <span class="play-arrow">→</span>
+      </div>
+    `;
+    card.onclick = () => openGame(g);
+    grid.appendChild(card);
+  });
+  document.getElementById('globalPlayed').textContent = playedSet.size;
+}
+renderCards();
+
+// ================= MOTOR GLOBAL DEL MODAL Y PREGUNTAS CADA 20s =================
+const modal = document.getElementById('gameModal');
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const domArea = document.getElementById('domGameArea');
+const quizOverlay = document.getElementById('quizOverlay');
+
+let currentGame = null;
+let rafId = null;
+let gameScore = 0;
+let gamePaused = false;
+let quizCountdown = 20;
+let quizInterval = null;
+let particles = [];
+const keys = {};
+
+window.addEventListener('keydown', e => {
+  keys[e.code] = true;
+  if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code) && modal.classList.contains('active')) {
+    e.preventDefault();
+  }
+});
+window.addEventListener('keyup', e => { keys[e.code] = false; });
+
+function spawnParticles(x, y, color, count = 14) {
+  for (let i = 0; i < count; i++) {
+    particles.push({
+      x, y,
+      vx: (Math.random() - 0.5) * 6,
+      vy: (Math.random() - 0.5) * 6,
+      life: 1,
+      color,
+      r: Math.random() * 4 + 2
+    });
+  }
+}
+
+function updateAndDrawParticles() {
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.x += p.vx;
+    p.y += p.vy;
+    p.life -= 0.03;
+    if (p.life <= 0) { particles.splice(i, 1); continue; }
+    ctx.save();
+    ctx.globalAlpha = p.life;
+    ctx.fillStyle = p.color;
+    ctx.shadowBlur = 10;
+    ctx.shadowColor = p.color;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
+function addScore(pts) {
+  gameScore += pts;
+  globalScore += pts;
+  document.getElementById('hudScore').textContent = gameScore;
+  document.getElementById('globalScore').textContent = globalScore;
+}
+
+function triggerQuiz(reasonText = '⏱️ ¡Tiempo de pregunta (20s)!') {
+  if (gamePaused) return;
+  gamePaused = true;
+  quizOverlay.classList.add('active');
+  document.getElementById('quizReason').textContent = reasonText;
+
+  const ops = ['+', '-', '×'];
+  const op = ops[Math.floor(Math.random() * ops.length)];
+  let a = Math.floor(Math.random() * 12) + 2;
+  let b = Math.floor(Math.random() * 10) + 1;
+  let ans;
+  if (op === '+') ans = a + b;
+  else if (op === '-') { if (a < b) [a, b] = [b, a]; ans = a - b; }
+  else { a = Math.floor(Math.random() * 9) + 2; b = Math.floor(Math.random() * 9) + 2; ans = a * b; }
+
+  document.getElementById('quizQuestion').textContent = `¿Cuánto es ${a} ${op} ${b}?`;
+  const opts = new Set([ans]);
+  while (opts.size < 4) {
+    const fake = ans + (Math.floor(Math.random() * 11) - 5);
+    if (fake >= 0 && fake !== ans) opts.add(fake);
+  }
+  const shuffled = Array.from(opts).sort(() => Math.random() - 0.5);
+  const optContainer = document.getElementById('quizOptions');
+  optContainer.innerHTML = '';
+
+  shuffled.forEach(val => {
+    const btn = document.createElement('button');
+    btn.className = 'quiz-btn';
+    btn.textContent = val;
+    btn.onclick = () => {
+      if (val === ans) {
+        btn.classList.add('correct');
+        playTone(660, 'triangle', 0.18, 0.12);
+        globalQuiz++;
+        document.getElementById('globalQuiz').textContent = globalQuiz;
+        addScore(50);
+      } else {
+        btn.classList.add('wrong');
+        playTone(220, 'sawtooth', 0.2, 0.1);
+      }
+      setTimeout(() => {
+        quizOverlay.classList.remove('active');
+        gamePaused = false;
+        quizCountdown = 20;
+        document.getElementById('hudTimer').textContent = quizCountdown;
+      }, 650);
+    };
+    optContainer.appendChild(btn);
+  });
+}
+
+function startQuizTimer() {
+  clearInterval(quizInterval);
+  quizCountdown = 20;
+  document.getElementById('hudTimer').textContent = quizCountdown;
+  quizInterval = setInterval(() => {
+    if (!gamePaused && modal.classList.contains('active')) {
+      quizCountdown--;
+      document.getElementById('hudTimer').textContent = quizCountdown;
+      if (quizCountdown <= 0) {
+        triggerQuiz('⏱️ ¡Tiempo cumplido (20s)! Responde:');
+      }
+    }
+  }, 1000);
+}
+
+function openGame(game) {
+  currentGame = game;
+  playedSet.add(game.id);
+  renderCards();
+
+  document.getElementById('modalIcon').textContent = game.icon;
+  document.getElementById('modalTitle').textContent = game.title;
+  document.getElementById('modalControls').textContent = game.controls;
+  gameScore = 0;
+  document.getElementById('hudScore').textContent = 0;
+  gamePaused = false;
+  particles = [];
+  quizOverlay.classList.remove('active');
+  modal.classList.add('active');
+
+  canvas.style.display = 'block';
+  domArea.classList.remove('active');
+  domArea.innerHTML = '';
+  cancelAnimationFrame(rafId);
+
+  startQuizTimer();
+
+  if (game.id === 'salto') startSalto();
+  else if (game.id === 'nave') startNave();
+  else if (game.id === 'rompe') startRompe();
+  else if (game.id === 'memoria') startMemoria();
+  else if (game.id === 'carrera') startCarrera();
+  else if (game.id === 'serpiente') startSerpiente();
+  else if (game.id === 'tiro') startTiro();
+  else if (game.id === 'reflejo') startReflejo();
+  else if (game.id === 'laberinto') startLaberinto();
+}
+
+document.getElementById('closeModalBtn').onclick = () => {
+  modal.classList.remove('active');
+  cancelAnimationFrame(rafId);
+  clearInterval(quizInterval);
+};
+
+// ================= 1. SALTO NUMÉRICO =================
+function startSalto() {
+  let player = { x: 60, y: 340, w: 30, h: 36, vx: 0, vy: 0, grounded: false };
+  const platforms = [
+    { x: 0, y: 390, w: 220, h: 20 },
+    { x: 250, y: 320, w: 150, h: 18 },
+    { x: 440, y: 250, w: 150, h: 18 },
+    { x: 600, y: 170, w: 140, h: 18 }
+  ];
+  const goal = { x: 655, y: 118, w: 36, h: 48 };
+
+  function loop() {
+    if (!gamePaused) {
+      player.vx = 0;
+      if (keys['ArrowLeft']) player.vx = -5;
+      if (keys['ArrowRight']) player.vx = 5;
+      if ((keys['Space'] || keys['ArrowUp']) && player.grounded) {
+        player.vy = -12.5;
+        player.grounded = false;
+        playTone(440, 'sine', 0.1);
+        spawnParticles(player.x + 15, player.y + 36, '#38bdf8', 8);
+      }
+      player.vy += 0.55;
+      player.x = Math.max(0, Math.min(730, player.x + player.vx));
+      player.y += player.vy;
+      player.grounded = false;
+
+      platforms.forEach(p => {
+        if (player.vy >= 0 && player.x + player.w > p.x && player.x < p.x + p.w &&
+            player.y + player.h >= p.y && player.y + player.h <= p.y + p.h + 12) {
+          player.y = p.y - player.h;
+          player.vy = 0;
+          player.grounded = true;
+        }
+      });
+
+      if (player.y > 440) { player.x = 60; player.y = 320; player.vy = 0; }
+
+      if (player.x + player.w > goal.x && player.x < goal.x + goal.w &&
+          player.y + player.h > goal.y && player.y < goal.y + goal.h) {
+        addScore(30);
+        spawnParticles(goal.x + 18, goal.y + 24, '#fde047', 22);
+        playTone(720, 'triangle', 0.2);
+        player.x = 60; player.y = 320; player.vy = 0;
+        triggerQuiz('🏁 ¡Llegaste a la meta! Responde:');
+      }
+    }
+
+    ctx.fillStyle = '#070514';
+    ctx.fillRect(0, 0, 760, 440);
+
+    platforms.forEach(p => {
+      ctx.fillStyle = '#1e293b';
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 2;
+      ctx.shadowBlur = 12;
+      ctx.shadowColor = '#38bdf8';
+      ctx.fillRect(p.x, p.y, p.w, p.h);
+      ctx.strokeRect(p.x, p.y, p.w, p.h);
+    });
+    ctx.shadowBlur = 0;
+
+    // Meta brillante
+    ctx.fillStyle = '#fde047';
+    ctx.shadowBlur = 20;
+    ctx.shadowColor = '#fde047';
+    ctx.fillRect(goal.x, goal.y, goal.w, goal.h);
+    ctx.fillStyle = '#000';
+    ctx.font = 'bold 20px sans-serif';
+    ctx.fillText('🏁', goal.x + 6, goal.y + 32);
+
+    // Jugador
+    ctx.fillStyle = '#38bdf8';
+    ctx.shadowBlur = 16;
+    ctx.shadowColor = '#38bdf8';
+    ctx.fillRect(player.x, player.y, player.w, player.h);
+    ctx.shadowBlur = 0;
+
+    updateAndDrawParticles();
+    rafId = requestAnimationFrame(loop);
+  }
+  loop();
+}
+
+// ================= 2. NAVE ESTELAR =================
+function startNave() {
+  let shipY = 220;
+  let bullets = [];
+  let meteors = [];
+  let frame = 0;
+
+  canvas.onpointermove = e => {
+    const rect = canvas.getBoundingClientRect();
+    shipY = ((e.clientY - rect.top) / rect.height) * 440;
+  };
+
+  function loop() {
+    if (!gamePaused) {
+      frame++;
+      if (keys['ArrowUp']) shipY -= 6;
+      if (keys['ArrowDown']) shipY += 6;
+      shipY = Math.max(25, Math.min(415, shipY));
+
+      if (frame % 14 === 0) {
+        bullets.push({ x: 95, y: shipY, vx: 10 });
+        playTone(580, 'sine', 0.05, 0.04);
+      }
+      if (frame % 38 === 0) {
+        meteors.push({ x: 780, y: Math.random() * 380 + 30, r: 18 + Math.random() * 12, vx: -3.8 - Math.random() * 2 });
+      }
+
+      bullets.forEach(b => b.x += b.vx);
+      bullets = bullets.filter(b => b.x < 780);
+
+      meteors.forEach(m => m.x += m.vx);
+      for (let i = meteors.length - 1; i >= 0; i--) {
+        const m = meteors[i];
+        if (m.x < -30) { meteors.splice(i, 1); continue; }
+        for (let j = bullets.length - 1; j >= 0; j--) {
+          const b = bullets[j];
+          if (Math.hypot(m.x - b.x, m.y - b.y) < m.r + 6) {
+            spawnParticles(m.x, m.y, '#f472b6', 14);
+            playTone(300, 'square', 0.08, 0.05);
+            addScore(15);
+            meteors.splice(i, 1);
+            bullets.splice(j, 1);
+            break;
+          }
+        }
+      }
+    }
+
+    ctx.fillStyle = '#070514';
+    ctx.fillRect(0, 0, 760, 440);
+
+    // Nave
+    ctx.fillStyle = '#00f0ff';
+    ctx.shadowBlur = 18;
+    ctx.shadowColor = '#00f0ff';
+    ctx.beginPath();
+    ctx.moveTo(95, shipY);
+    ctx.lineTo(50, shipY - 18);
+    ctx.lineTo(62, shipY);
+    ctx.lineTo(50, shipY + 18);
+    ctx.closePath();
+    ctx.fill();
+
+    // Balas
+    ctx.fillStyle = '#fde047';
+    bullets.forEach(b => ctx.fillRect(b.x, b.y - 3, 14, 6));
+
+    // Meteoritos
+    ctx.fillStyle = '#f472b6';
+    ctx.shadowColor = '#f472b6';
+    meteors.forEach(m => {
+      ctx.beginPath();
+      ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2);
+      ctx.fill();
+    });
+    ctx.shadowBlur = 0;
+
+    updateAndDrawParticles();
+    rafId = requestAnimationFrame(loop);
+  }
+  loop();
+}
+
+// ================= 3. ROMPEBLOQUES TURBO =================
+function startRompe() {
+  let paddleX = 320;
+  let ball = { x: 380, y: 300, vx: 4.5, vy: -4.5, r: 9 };
+  let bricks = [];
+  const rows = 4, cols = 9;
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      bricks.push({ x: 40 + c * 76, y: 40 + r * 32, w: 66, h: 20, color: ['#fb923c','#f472b6','#38bdf8','#a3e635'][r] });
+    }
+  }
+  canvas.onpointermove = e => {
+    const rect = canvas.getBoundingClientRect();
+    paddleX = ((e.clientX - rect.left) / rect.width) * 760 - 60;
+  };
+
+  function loop() {
+    if (!gamePaused) {
+      if (keys['ArrowLeft']) paddleX -= 7;
+      if (keys['ArrowRight']) paddleX += 7;
+      paddleX = Math.max(0, Math.min(640, paddleX));
+
+      ball.x += ball.vx;
+      ball.y += ball.vy;
+      if (ball.x < ball.r || ball.x > 760 - ball.r) ball.vx *= -1;
+      if (ball.y < ball.r) ball.vy *= -1;
+      if (ball.y > 440) { ball.x = 380; ball.y = 300; ball.vy = -4.5; }
+
+      if (ball.y + ball.r >= 395 && ball.y <= 415 && ball.x >= paddleX && ball.x <= paddleX + 120) {
+        ball.vy = -Math.abs(ball.vy);
+        playTone(420, 'sine', 0.08);
+      }
+
+      for (let i = bricks.length - 1; i >= 0; i--) {
+        const br = bricks[i];
+        if (ball.x > br.x && ball.x < br.x + br.w && ball.y > br.y && ball.y < br.y + br.h) {
+          ball.vy *= -1;
+          spawnParticles(br.x + br.w/2, br.y + br.h/2, br.color, 12);
+          addScore(10);
+          playTone(540, 'triangle', 0.07);
+          bricks.splice(i, 1);
+          if (bricks.length === 0) triggerQuiz('🏆 ¡Todos los bloques rotos!');
+          break;
+        }
+      }
+    }
+
+    ctx.fillStyle = '#070514';
+    ctx.fillRect(0, 0, 760, 440);
+    bricks.forEach(br => {
+      ctx.fillStyle = br.color;
+      ctx.shadowBlur = 10;
+      ctx.shadowColor = br.color;
+      ctx.fillRect(br.x, br.y, br.w, br.h);
+    });
+    ctx.fillStyle = '#00f0ff';
+    ctx.shadowColor = '#00f0ff';
+    ctx.fillRect(paddleX, 395, 120, 14);
+    ctx.fillStyle = '#fff';
+    ctx.beginPath();
+    ctx.arc(ball.x, ball.y, ball.r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+
+    updateAndDrawParticles();
+    rafId = requestAnimationFrame(loop);
+  }
+  loop();
+}
+
+// ================= 4. MEMORIA RELÁMPAGO =================
+function startMemoria() {
+  canvas.style.display = 'none';
+  domArea.classList.add('active');
+  const icons = ['🚀','⭐','🔥','💎','🎯','⚡','🎮','🌈'];
+  let deck = [...icons, ...icons].sort(() => Math.random() - 0.5);
+  let flipped = [];
+  let matched = 0;
+
+  domArea.innerHTML = '<div class="memory-grid" id="memGrid"></div>';
+  const grid = document.getElementById('memGrid');
+
+  deck.forEach((icon) => {
+    const card = document.createElement('div');
+    card.className = 'mem-card';
+    card.textContent = '❓';
+    card.onclick = () => {
+      if (gamePaused || card.classList.contains('flipped') || card.classList.contains('matched') || flipped.length === 2) return;
+      card.classList.add('flipped');
+      card.textContent = icon;
+      flipped.push({ card, icon });
+      playTone(480, 'sine', 0.06);
+
+      if (flipped.length === 2) {
+        if (flipped[0].icon === flipped[1].icon) {
+          flipped[0].card.classList.add('matched');
+          flipped[1].card.classList.add('matched');
+          addScore(25);
+          matched += 2;
+          flipped = [];
+          if (matched === deck.length) {
+            setTimeout(() => triggerQuiz('🎉 ¡Memoria completada!'), 300);
+          }
+        } else {
+          setTimeout(() => {
+            flipped.forEach(f => { f.card.classList.remove('flipped'); f.card.textContent = '❓'; });
+            flipped = [];
+          }, 550);
+        }
+      }
+    };
+    grid.appendChild(card);
+  });
+}
+
+// ================= 5. CARRERA EXTREMA =================
+function startCarrera() {
+  let carX = 360;
+  let enemies = [];
+  let frame = 0;
+  canvas.onpointermove = e => {
+    const rect = canvas.getBoundingClientRect();
+    carX = ((e.clientX - rect.left) / rect.width) * 760 - 22;
+  };
+
+  function loop() {
+    if (!gamePaused) {
+      frame++;
+      if (keys['ArrowLeft']) carX -= 6.5;
+      if (keys['ArrowRight']) carX += 6.5;
+      carX = Math.max(140, Math.min(576, carX));
+
+      if (frame % 36 === 0) {
+        enemies.push({ x: 150 + Math.random() * 410, y: -50, vy: 5.5 });
+      }
+      enemies.forEach(e => e.y += e.vy);
+      for (let i = enemies.length - 1; i >= 0; i--) {
+        const en = enemies[i];
+        if (en.y > 460) { addScore(5); enemies.splice(i, 1); continue; }
+        if (en.x < carX + 40 && en.x + 40 > carX && en.y < 390 && en.y + 60 > 330) {
+          spawnParticles(carX + 20, 360, '#ef4444', 18);
+          playTone(180, 'sawtooth', 0.2);
+          enemies.splice(i, 1);
+          triggerQuiz('💥 ¡Choque! Responde para continuar:');
+        }
+      }
+    }
+
+    ctx.fillStyle = '#070514';
+    ctx.fillRect(0, 0, 760, 440);
+    ctx.fillStyle = '#111827';
+    ctx.fillRect(130, 0, 500, 440);
+    ctx.strokeStyle = '#ef4444';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(130, -4, 500, 448);
+
+    // Auto jugador
+    ctx.fillStyle = '#00f0ff';
+    ctx.shadowBlur = 16;
+    ctx.shadowColor = '#00f0ff';
+    ctx.fillRect(carX, 330, 44, 66);
+
+    // Autos rivales
+    ctx.fillStyle = '#ef4444';
+    ctx.shadowColor = '#ef4444';
+    enemies.forEach(e => ctx.fillRect(e.x, e.y, 44, 66));
+    ctx.shadowBlur = 0;
+
+    updateAndDrawParticles();
+    rafId = requestAnimationFrame(loop);
+  }
+  loop();
+}
+
+// ================= 6. SERPIENTE NEÓN =================
+function startSerpiente() {
+  const size = 20;
+  let snake = [{ x: 10, y: 10 }, { x: 9, y: 10 }, { x: 8, y: 10 }];
+  let dir = { x: 1, y: 0 };
+  let star = { x: 18, y: 10 };
+  let tick = 0;
+
+  function loop() {
+    if (!gamePaused) {
+      if (keys['ArrowUp'] && dir.y === 0) dir = { x: 0, y: -1 };
+      if (keys['ArrowDown'] && dir.y === 0) dir = { x: 0, y: 1 };
+      if (keys['ArrowLeft'] && dir.x === 0) dir = { x: -1, y: 0 };
+      if (keys['ArrowRight'] && dir.x === 0) dir = { x: 1, y: 0 };
+
+      tick++;
+      if (tick % 8 === 0) {
+        const head = { x: (snake[0].x + dir.x + 38) % 38, y: (snake[0].y + dir.y + 22) % 22 };
+        snake.unshift(head);
+        if (head.x === star.x && head.y === star.y) {
+          addScore(20);
+          spawnParticles(star.x * size + 10, star.y * size + 10, '#fde047', 14);
+          playTone(620, 'triangle', 0.1);
+          star = { x: Math.floor(Math.random() * 36) + 1, y: Math.floor(Math.random() * 20) + 1 };
+        } else {
+          snake.pop();
+        }
+      }
+    }
+
+    ctx.fillStyle = '#070514';
+    ctx.fillRect(0, 0, 760, 440);
+    ctx.fillStyle = '#10b981';
+    ctx.shadowBlur = 12;
+    ctx.shadowColor = '#10b981';
+    snake.forEach(s => ctx.fillRect(s.x * size + 1, s.y * size + 1, size - 2, size - 2));
+
+    ctx.fillStyle = '#fde047';
+    ctx.shadowColor = '#fde047';
+    ctx.beginPath();
+    ctx.arc(star.x * size + 10, star.y * size + 10, 8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+
+    updateAndDrawParticles();
+    rafId = requestAnimationFrame(loop);
+  }
+  loop();
+}
+
+// ================= 7. TIRO AL BLANCO =================
+function startTiro() {
+  let target = { x: 380, y: 220, vx: 3.5, vy: 2.8, r: 30 };
+  canvas.onpointerdown = e => {
+    if (gamePaused) return;
+    const rect = canvas.getBoundingClientRect();
+    const mx = ((e.clientX - rect.left) / rect.width) * 760;
+    const my = ((e.clientY - rect.top) / rect.height) * 440;
+    if (Math.hypot(mx - target.x, my - target.y) <= target.r + 8) {
+      addScore(20);
+      spawnParticles(target.x, target.y, '#f43f5e', 18);
+      playTone(700, 'triangle', 0.1);
+      target.x = 60 + Math.random() * 640;
+      target.y = 60 + Math.random() * 320;
+    }
+  };
+
+  function loop() {
+    if (!gamePaused) {
+      target.x += target.vx;
+      target.y += target.vy;
+      if (target.x < target.r || target.x > 760 - target.r) target.vx *= -1;
+      if (target.y < target.r || target.y > 440 - target.r) target.vy *= -1;
+    }
+    ctx.fillStyle = '#070514';
+    ctx.fillRect(0, 0, 760, 440);
+    ctx.shadowBlur = 20;
+    ctx.shadowColor = '#f43f5e';
+    ctx.fillStyle = '#f43f5e';
+    ctx.beginPath(); ctx.arc(target.x, target.y, target.r, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#fff';
+    ctx.beginPath(); ctx.arc(target.x, target.y, target.r * 0.6, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#f43f5e';
+    ctx.beginPath(); ctx.arc(target.x, target.y, target.r * 0.25, 0, Math.PI * 2); ctx.fill();
+    ctx.shadowBlur = 0;
+
+    updateAndDrawParticles();
+    rafId = requestAnimationFrame(loop);
+  }
+  loop();
+}
+
+// ================= 8. REFLEJO NUMÉRICO =================
+function startReflejo() {
+  canvas.style.display = 'none';
+  domArea.classList.add('active');
+  domArea.innerHTML = '<div class="reflex-grid" id="reflexGrid"></div>';
+  const grid = document.getElementById('reflexGrid');
+  let activeIdx = -1;
+  const cells = [];
+
+  for (let i = 0; i < 9; i++) {
+    const c = document.createElement('div');
+    c.className = 'reflex-cell';
+    c.textContent = i + 1;
+    c.onclick = () => {
+      if (gamePaused) return;
+      if (i === activeIdx) {
+        addScore(15);
+        playTone(650, 'sine', 0.08);
+        lightRandom();
+      }
+    };
+    grid.appendChild(c);
+    cells.push(c);
+  }
+
+  function lightRandom() {
+    cells.forEach(c => c.classList.remove('lit'));
+    activeIdx = Math.floor(Math.random() * 9);
+    cells[activeIdx].classList.add('lit');
+  }
+  lightRandom();
+}
+
+// ================= 9. LABERINTO EXPRESS =================
+function startLaberinto() {
+  let player = { x: 60, y: 60, r: 16 };
+  const goal = { x: 680, y: 360, r: 24 };
+  const walls = [
+    { x: 160, y: 0, w: 28, h: 310 },
+    { x: 340, y: 130, w: 28, h: 310 },
+    { x: 520, y: 0, w: 28, h: 310 }
+  ];
+
+  function loop() {
+    if (!gamePaused) {
+      let nx = player.x, ny = player.y;
+      if (keys['ArrowLeft']) nx -= 5;
+      if (keys['ArrowRight']) nx += 5;
+      if (keys['ArrowUp']) ny -= 5;
+      if (keys['ArrowDown']) ny += 5;
+
+      const hitWall = walls.some(w => nx + player.r > w.x && nx - player.r < w.x + w.w && ny + player.r > w.y && ny - player.r < w.y + w.h);
+      if (!hitWall) {
+        player.x = Math.max(20, Math.min(740, nx));
+        player.y = Math.max(20, Math.min(420, ny));
+      }
+
+      if (Math.hypot(player.x - goal.x, player.y - goal.y) < player.r + goal.r) {
+        addScore(35);
+        spawnParticles(goal.x, goal.y, '#a3e635', 22);
+        playTone(750, 'triangle', 0.2);
+        player.x = 60; player.y = 60;
+        triggerQuiz('🏁 ¡Meta del Laberinto! Responde:');
+      }
+    }
+
+    ctx.fillStyle = '#070514';
+    ctx.fillRect(0, 0, 760, 440);
+    ctx.fillStyle = '#334155';
+    ctx.strokeStyle = '#a3e635';
+    ctx.lineWidth = 2;
+    walls.forEach(w => { ctx.fillRect(w.x, w.y, w.w, w.h); ctx.strokeRect(w.x, w.y, w.w, w.h); });
+
+    ctx.fillStyle = '#fde047';
+    ctx.shadowBlur = 18; ctx.shadowColor = '#fde047';
+    ctx.beginPath(); ctx.arc(goal.x, goal.y, goal.r, 0, Math.PI * 2); ctx.fill();
+
+    ctx.fillStyle = '#a3e635';
+    ctx.shadowColor = '#a3e635';
+    ctx.beginPath(); ctx.arc(player.x, player.y, player.r, 0, Math.PI * 2); ctx.fill();
+    ctx.shadowBlur = 0;
+
+    updateAndDrawParticles();
+    rafId = requestAnimationFrame(loop);
+  }
+  loop();
+}
+</script>
+</body>
+</html>
